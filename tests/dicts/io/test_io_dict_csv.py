@@ -348,11 +348,21 @@ class io_dict_csv_test_case(io_dict_test_case):
         from benedict import benedict
 
         expected = """id,name\n1,Alice\n2,Bob\n"""
-        d_wrapped = benedict({"data": {"rows": [{"id": "1", "name": "Alice"}, {"id": "2", "name": "Bob"}]}})
+        d_wrapped = benedict(
+            {
+                "data": {
+                    "rows": [{"id": "1", "name": "Alice"}, {"id": "2", "name": "Bob"}]
+                }
+            }
+        )
         d_grown = benedict()
-        d_grown["data"] = {"rows": [{"id": "1", "name": "Alice"}, {"id": "2", "name": "Bob"}]}
+        d_grown["data"] = {
+            "rows": [{"id": "1", "name": "Alice"}, {"id": "2", "name": "Bob"}]
+        }
         self.assertEqual(d_wrapped, d_grown)
-        self.assertEqual(d_wrapped.to_csv("data.rows", columns=["id", "name"]), expected)
+        self.assertEqual(
+            d_wrapped.to_csv("data.rows", columns=["id", "name"]), expected
+        )
         self.assertEqual(d_grown.to_csv("data.rows", columns=["id", "name"]), expected)
         self.assertEqual(
             d_wrapped.to_csv("data.rows", columns=["id", "name"]),
