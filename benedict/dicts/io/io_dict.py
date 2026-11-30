@@ -244,7 +244,9 @@ class IODict(BaseDict[_K, _V]):
         """
         kwargs["columns"] = columns
         kwargs["columns_row"] = columns_row
-        return cast("str", self._encode(self.dict()[key], "csv", **kwargs))  # type: ignore[index]
+        # resolve the key through the instance (not the raw backing dict)
+        # so keypath keys work regardless of how the instance was built
+        return cast("str", self._encode(self[key], "csv", **kwargs))
 
     def to_html(self, **kwargs: Any) -> NoReturn:
         raise NotImplementedError
