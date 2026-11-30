@@ -47,6 +47,24 @@ class io_dict_query_string_test_case(io_dict_test_case):
         self.assertTrue(isinstance(d, dict))
         self.assertEqual(d, r)
 
+    def test_from_query_string_with_nested_bracketed_keys(self) -> None:
+        # https://github.com/fabiocaccamo/python-benedict/issues/685
+        s = "user[name][first]=john&user[name][last]=doe"
+        r = {"user": {"name": {"first": "john", "last": "doe"}}}
+        # static method
+        d = IODict.from_query_string(s)
+        self.assertTrue(isinstance(d, dict))
+        self.assertEqual(d, r)
+
+    def test_from_query_string_with_array_style_bracketed_keys(self) -> None:
+        # https://github.com/fabiocaccamo/python-benedict/issues/685
+        s = "items[][id]=1&items[][id]=2"
+        r = {"items": [{"id": "1"}, {"id": "2"}]}
+        # static method
+        d = IODict.from_query_string(s)
+        self.assertTrue(isinstance(d, dict))
+        self.assertEqual(d, r)
+
     def test_from_query_string_with_trailing_ampersand(self) -> None:
         s = "a=1&"
         r = {"a": "1"}
@@ -194,8 +212,34 @@ class io_dict_query_string_test_case(io_dict_test_case):
             {"ok": "1", "a": ["1", "2"], "user": {"name": "joe", "tags": ["x", "y"]}}
         )
         s = d.to_query_string()
-        r = "ok=1&a[]=1&a[]=2&user[name]=joe&user[tags]=x&user[tags]=y"
+        r = "ok=1&a[]=1&a[]=2&user[name]=joe&user[tags][]=x&user[tags][]=y"
         self.assertEqual(s, r)
+        self.assertEqual(IODict.from_query_string(s), d)
+
+    def test_to_query_string_with_nested_dict_values(self) -> None:
+        # https://github.com/fabiocaccamo/python-benedict/issues/685
+        d = IODict({"user": {"name": {"first": "john", "last": "doe"}}})
+        s = d.to_query_string()
+        self.assertEqual(s, "user[name][first]=john&user[name][last]=doe")
+        self.assertEqual(IODict.from_query_string(s), d)
+
+    def test_to_query_string_with_list_of_dicts(self) -> None:
+        # https://github.com/fabiocaccamo/python-benedict/issues/685
+        d = IODict({"items": [{"id": "1"}, {"id": "2"}]})
+        s = d.to_query_string()
+        self.assertEqual(s, "items[][id]=1&items[][id]=2")
+        self.assertEqual(IODict.from_query_string(s), d)
+
+    def test_to_query_string_with_deeply_nested_values_roundtrip(self) -> None:
+        # https://github.com/fabiocaccamo/python-benedict/issues/685
+        d = IODict(
+            {
+                "user": {"name": {"first": "john", "last": "doe"}},
+                "items": [{"id": "1"}, {"id": "2"}],
+                "filters": {"status": ["new", "open"]},
+            }
+        )
+        s = d.to_query_string()
         self.assertEqual(IODict.from_query_string(s), d)
 
     def test_to_query_string_with_special_characters_in_bracketed_values(self) -> None:
