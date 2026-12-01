@@ -14,26 +14,32 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     This class describes a CLI serializer.
     """
 
-    regex_keys_with_values = r"(?<!\S)-+\w[\w-]*(?=\s[^\s-])"
+    regex_keys_with_values = r"(?<!\S)-+[a-zA-Z_][\w-]*(?=\s+(?!\s*-+[a-zA-Z_])\S)"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
     that *aren't* followed by another key
 
-    Example input: script.py --username example --verbose -d -e email@example.com
-    - Matches: --username, -e
-    - Doesn't match: script.py, example, --verbose, -d, email@example.com
+    Option keys must start with a letter or an underscore, so tokens like
+    negative numbers ("-5", "-1.5") are treated as values, not as keys.
+
+    Example input: script.py --username example --verbose -d -e email@example.com --count -5
+    - Matches: --username, -e, --count
+    - Doesn't match: script.py, example, --verbose, -d, email@example.com, -5
     """
 
-    regex_all_keys = r"(?<!\S)-+\w[\w-]*"
+    regex_all_keys = r"(?<!\S)-+[a-zA-Z_][\w-]*"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
     no matter if they are followed by another key
 
-    Example input: script.py --username example --verbose -d -e email@example.com
-    - Matches: --username, --verbose, -d, -e
-    - Doesn't match: script.py, example, email@example.com
+    Option keys must start with a letter or an underscore, so tokens like
+    negative numbers ("-5", "-1.5") are not treated as keys.
+
+    Example input: script.py --username example --verbose -d -e email@example.com --count -5
+    - Matches: --username, --verbose, -d, -e, --count
+    - Doesn't match: script.py, example, email@example.com, -5
     """
 
     def __init__(self) -> None:
