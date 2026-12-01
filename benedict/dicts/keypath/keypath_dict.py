@@ -5,6 +5,7 @@ from typing import Any, Self
 
 from typing_extensions import TypeVar
 
+from benedict.core.clone import clone as _clone
 from benedict.dicts import KeylistDict
 from benedict.dicts.base import BaseDict
 from benedict.dicts.keypath import keypath_util
@@ -36,6 +37,15 @@ class KeypathDict(KeylistDict[_K, _V]):
     def __contains__(self, key: object) -> bool:
         return super().__contains__(self._parse_key(key))  # type: ignore[arg-type]
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> Self:
+        obj = self.__class__(keypath_separator=self._keypath_separator)
+        memo[id(self)] = obj
+        for key, value in self.items():
+            obj[_clone(key, memo=memo)] = _clone(value, memo=memo)
+        if self._frozen:
+            obj.freeze()
+        return obj
+
     def __delitem__(self, key: object) -> None:
         super().__delitem__(self._parse_key(key))  # type: ignore[arg-type]
 
@@ -61,6 +71,14 @@ class KeypathDict(KeylistDict[_K, _V]):
         elif keys_count == 1:
             return keys[0]
         return keys
+
+    def copy(self) -> Self:
+        obj = self.__class__(keypath_separator=self._keypath_separator)
+        for key, value in self.items():
+            obj[key] = value
+        if self._frozen:
+            obj.freeze()
+        return obj
 
     @classmethod
     def fromkeys(  # type: ignore[override]
