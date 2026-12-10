@@ -7,6 +7,7 @@ from benedict.core.traverse import traverse
 from benedict.utils import type_util
 
 KEY_INDEX_RE = r"(?:\[[\'\"]*(\-?[\d]+)[\'\"]*\]){1}$"
+KEY_INDEX_PATTERN = re.compile(r"\[[\'\"]*(\-?[\d]+)[\'\"]*\]")
 KeyType: TypeAlias = list[str | int] | tuple[str | int, ...] | int | str | None
 
 
@@ -44,17 +45,21 @@ def _split_key_indexes(key: str) -> list[str | int]:
     eg. 'item[0][1]' -> ['item', 0, 1].
     """
     if "[" in key and key.endswith("]"):
-        keys: list[str | int] = []
+        # walk the trailing indexes backwards from the end of the key,
+        # without re-scanning or copying the key for each index
+        indexes: list[int] = []
+        end = len(key)
         while True:
-            matches = re.findall(KEY_INDEX_RE, key)
-            if matches:
-                key = re.sub(KEY_INDEX_RE, "", key)
-                index = int(matches[0])
-                keys.insert(0, index)
-                # keys.insert(0, { keylist_util.INDEX_KEY:index })
-                continue
-            keys.insert(0, key)
-            break
+            start = key.rfind("[", 0, end)
+            if start < 0:
+                break
+            match = KEY_INDEX_PATTERN.fullmatch(key, start, end)
+            if not match:
+                break
+            indexes.append(int(match.group(1)))
+            end = start
+        keys: list[str | int] = [key[:end]]
+        keys.extend(reversed(indexes))
         return keys
     return [key]
 
