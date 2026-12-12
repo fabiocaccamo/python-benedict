@@ -169,6 +169,14 @@ class benedict_test_case(unittest.TestCase):
         self.assertEqual(b.get("a.b.c"), 2)
         self.assertEqual(c.get("a.b.c"), 2)
 
+    def test_copy_preserves_literal_indexed_keys(self) -> None:
+        for copy in (benedict.copy, benedict.deepcopy):
+            with self.subTest(method=copy.__name__):
+                b = benedict({"rows": [1], "rows[0]": 2})
+                copied = copy(b)
+                self.assertEqual(b["rows"], [1])
+                self.assertEqual(copied, {"rows": [1], "rows[0]": 2})
+
     def test_copy_with_custom_keypath_separator(self) -> None:
         d = {
             "a": {
