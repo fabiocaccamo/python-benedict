@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from argparse import ArgumentError, ArgumentParser
 from collections import Counter
-from re import Pattern, finditer
+from re import Pattern, finditer, fullmatch
 from typing import Any, NoReturn, cast
 
 from benedict.serializers.abstract import AbstractSerializer
@@ -28,18 +28,19 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     - Doesn't match: script.py, example, --verbose, -d, email@example.com, -5
     """
 
-    regex_all_keys = r"(?<!\S)-+[a-zA-Z_][\w-]*"
+    regex_all_keys = r"(?<!\S)-+\w[\w-]*"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
     no matter if they are followed by another key
 
-    Option keys must start with a letter or an underscore, so tokens like
-    negative numbers ("-5", "-1.5") are not treated as keys.
+    A number token is a key too, unless it is the value of the option
+    right before it — that is decided by position in [`CLISerializer.decode`]
+    (a number directly after an option is its value, anywhere else it is a flag).
 
     Example input: script.py --username example --verbose -d -e email@example.com --count -5
     - Matches: --username, --verbose, -d, -e, --count
-    - Doesn't match: script.py, example, email@example.com, -5
+    - Doesn't match: script.py, example, email@example.com
     """
 
     def __init__(self) -> None:
@@ -58,6 +59,37 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     """Helper method, returns a list of --keys based on the regex used"""
 
     @staticmethod
+    def _is_option(token: str) -> bool:
+        """Whether the token is a named option (-STRING or --STRING)."""
+        if not token.startswith("-"):
+            return False
+        name = token.lstrip("-")
+        return bool(name) and (name[0].isalpha() or name[0] == "_")
+
+    @staticmethod
+    def _is_number(token: str) -> bool:
+        """Whether the token is a negative number (-5, -1.5)."""
+        return fullmatch(r"-+\d+(?:\.\d+)?", token) is not None
+
+    @classmethod
+    def _parse_all_keys(cls, string: str | None) -> list[str]:
+        """The option keys of `string`: named options, and the number tokens
+        that are not the value of the option right before them — a number
+        directly after an option is its value, a number anywhere else is a
+        flag, as it has always been (issue #689)."""
+        tokens = string.split() if string else []
+        keys = []
+        for position, token in enumerate(tokens):
+            number_value = (
+                position > 0
+                and cls._is_number(token)
+                and cls._is_option(tokens[position - 1])
+            )
+            if cls._is_option(token) or (cls._is_number(token) and not number_value):
+                keys.append(token)
+        return keys
+
+    @staticmethod
     def _get_parser(options: dict[str, Any]) -> ArgumentParser:
         parser = ArgumentParser(**options)
         return parser
@@ -66,7 +98,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
         parser = self._get_parser(options=kwargs)
 
         keys_with_values = set(self.parse_keys(self.regex_keys_with_values, s))
-        all_keys = Counter(self.parse_keys(self.regex_all_keys, s))
+        all_keys = Counter(self._parse_all_keys(s))
         for key in all_keys:
             count = all_keys[key]
 
