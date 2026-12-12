@@ -92,8 +92,10 @@ class benedict(KeyattrDict[_K, _V], KeypathDict[_V], IODict[_K, _V], ParseDict[_
             keypath_separator=self._keypath_separator,
         )
         memo[id(self)] = obj
-        for key, value in self.items():
-            obj[_clone(key, memo=memo)] = _clone(value, memo=memo)
+        # Keep stored keys such as "rows[0]" literal instead of assigning by keypath.
+        BaseDict.update(
+            obj, {_clone(k, memo=memo): _clone(v, memo=memo) for k, v in self.items()}
+        )
         if self._frozen:
             obj.freeze()
         return obj
@@ -148,8 +150,7 @@ class benedict(KeyattrDict[_K, _V], KeypathDict[_V], IODict[_K, _V], ParseDict[_
             keyattr_dynamic=self._keyattr_dynamic,
             keypath_separator=self._keypath_separator,
         )
-        for key, value in self.items():
-            obj[key] = value
+        BaseDict.update(obj, dict(self.items()))
         if self._frozen:
             obj.freeze()
         return obj
