@@ -51,6 +51,8 @@ class XLSSerializer(AbstractSerializer[str, list[dict[str, Any]]]):
     def _get_sheet_index_by_name(
         self, sheet_name: str, sheet_names: Sequence[str]
     ) -> int:
+        if sheet_name in sheet_names:
+            return sheet_names.index(sheet_name)
         sheet_names = [slugify(name) for name in sheet_names]
         try:
             sheet_index = sheet_names.index(slugify(sheet_name))
