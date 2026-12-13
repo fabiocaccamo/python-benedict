@@ -19,6 +19,7 @@ class QueryStringSerializer(
 
     _KEY_RE = re.compile(r"^([^\[\]]+)((?:\[[^\[\]]*\])*)$")
     _BRACKET_RE = re.compile(r"\[([^\[\]]*)\]")
+    _MAX_BRACKET_GROUPS = 100
 
     @override
     def __init__(self) -> None:
@@ -40,6 +41,12 @@ class QueryStringSerializer(
         """
         if not tokens:
             prev_value = container.get(key)
+            if isinstance(prev_value, list) and prev_value and all(
+                not isinstance(item, (dict, list)) for item in prev_value
+            ):
+                # already collecting scalar values of a repeated key: keep appending
+                prev_value.append(value)
+                return
             if prev_value is not None and not isinstance(prev_value, (dict, list)):
                 # repeated key holding a scalar value: collect values into a list
                 value = [prev_value, value]
@@ -54,11 +61,19 @@ class QueryStringSerializer(
                 ls.append(value)
                 return
             next_token = rest[0]
-            elem: Any = [] if next_token == "" else {}
-            ls.append(elem)
             if next_token == "":
+                elem: Any = []
+                ls.append(elem)
                 QueryStringSerializer._assign_value_to_list(elem, rest, value)
             else:
+                # like Rails, a dict element continues while the key is new
+                # to the last element ("items[][id]=1&items[][n]=x" is one
+                # dict); a repeated key starts the next element
+                if ls and isinstance(ls[-1], dict) and next_token not in ls[-1]:
+                    elem = ls[-1]
+                else:
+                    elem = {}
+                    ls.append(elem)
                 QueryStringSerializer._assign_value_to_path(
                     elem, next_token, rest[1:], value
                 )
@@ -111,6 +126,13 @@ class QueryStringSerializer(
                 # regular keys keep the first value (scalar string)
                 result.setdefault(base, value)
                 continue
+            if len(tokens) > QueryStringSerializer._MAX_BRACKET_GROUPS:
+                # query strings are often untrusted; this keeps deep keys
+                # from exhausting the interpreter's recursion limit
+                raise ValueError(
+                    f"Too many bracket groups in key: {key} "
+                    f"(max {QueryStringSerializer._MAX_BRACKET_GROUPS})"
+                )
             QueryStringSerializer._assign_value_to_path(result, base, tokens, value)
         return result
 

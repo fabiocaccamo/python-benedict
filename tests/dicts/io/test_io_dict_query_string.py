@@ -260,3 +260,18 @@ class io_dict_query_string_test_case(io_dict_test_case):
         d.to_query_string(filepath=filepath)
         self.assertFileExists(filepath)
         self.assertEqual(d, IODict.from_query_string(filepath))
+
+    def test_from_query_string_with_repeated_bracketed_values(self) -> None:
+        s = "user[t]=a&user[t]=b&user[t]=c&user[t]=d"
+        expected = {"user": {"t": ["a", "b", "c", "d"]}}
+        self.assertEqual(IODict.from_query_string(s), expected)
+
+    def test_from_query_string_with_list_of_dicts_multiple_keys(self) -> None:
+        s = "items[][id]=1&items[][n]=x&items[][id]=2"
+        expected = {"items": [{"id": "1", "n": "x"}, {"id": "2"}]}
+        self.assertEqual(IODict.from_query_string(s), expected)
+
+    def test_from_query_string_with_too_deep_bracketed_keys(self) -> None:
+        s = "a" + "[b]" * 101 + "=x"
+        with self.assertRaises(ValueError):
+            IODict.from_query_string(s)
