@@ -38,6 +38,22 @@ class query_string_serializer_test_case(unittest.TestCase):
             {"user": {"name": {"first": "john", "last": "doe"}}},
         )
 
+    def test_decode_query_string_nested_dict_in_list_item(self) -> None:
+        serializer = QueryStringSerializer()
+        # Rack compares the full child path, so a nested dict stays one item
+        self.assertEqual(
+            serializer.decode("items[][p][b]=1&items[][p][c]=2"),
+            {"items": [{"p": {"b": "1", "c": "2"}}]},
+        )
+
+    def test_decode_query_string_list_in_list_item(self) -> None:
+        serializer = QueryStringSerializer()
+        # a list append inside an item continues the current element
+        self.assertEqual(
+            serializer.decode("items[][a][]=1&items[][a][]=2"),
+            {"items": [{"a": ["1", "2"]}]},
+        )
+
     def test_decode_query_string_with_array_style_bracketed_keys(self) -> None:
         # https://github.com/fabiocaccamo/python-benedict/issues/685
         serializer = QueryStringSerializer()

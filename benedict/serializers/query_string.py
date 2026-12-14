@@ -31,6 +31,23 @@ class QueryStringSerializer(
         )
 
     @staticmethod
+    def _path_taken(elem: dict[str, Any], tokens: list[str]) -> bool:
+        """Whether the full bracket path after a list-group token is already
+        present in the element: Rack compares the full child path ("p][c"),
+        not just the first key, so a repeated full path starts the next
+        element, while a new child path — or a list append — continues the
+        last one."""
+        cur: Any = elem
+        for token in tokens:
+            if token == "":
+                return not isinstance(cur, list)
+            if isinstance(cur, dict) and token in cur:
+                cur = cur[token]
+            else:
+                return False
+        return True
+
+    @staticmethod
     def _assign_value_to_path(
         container: dict[str, Any], key: str, tokens: list[str], value: Any
     ) -> None:
@@ -66,10 +83,15 @@ class QueryStringSerializer(
                 ls.append(elem)
                 QueryStringSerializer._assign_value_to_list(elem, rest, value)
             else:
-                # like Rails, a dict element continues while the key is new
-                # to the last element ("items[][id]=1&items[][n]=x" is one
-                # dict); a repeated key starts the next element
-                if ls and isinstance(ls[-1], dict) and next_token not in ls[-1]:
+                # like Rack, a dict element continues while its full child
+                # path is new to the last element ("items[][p][b]=1&items[][p][c]=2"
+                # is one dict, "items[][id]=1&items[][id]=2" is two); a list
+                # append always continues the current element
+                if (
+                    ls
+                    and isinstance(ls[-1], dict)
+                    and not QueryStringSerializer._path_taken(ls[-1], rest)
+                ):
                     elem = ls[-1]
                 else:
                     elem = {}
