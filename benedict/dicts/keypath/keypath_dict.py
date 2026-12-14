@@ -18,7 +18,10 @@ class KeypathDict(KeylistDict[_K, _V]):
     _keypath_separator: str | None = None
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self._keypath_separator = kwargs.pop("keypath_separator", ".")
+        # bypass KeyattrDict.__setattr__, which would first look the name up as a key
+        object.__setattr__(
+            self, "_keypath_separator", kwargs.pop("keypath_separator", ".")
+        )
         check_keys = kwargs.pop("check_keys", True)
         super().__init__(*args, **kwargs)
         if check_keys:
