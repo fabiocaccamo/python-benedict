@@ -132,6 +132,11 @@ class QueryStringSerializer(
         - ``user[name]=joe``    → ``{"user": {"name": "joe"}}``
         - ``user[name][first]=joe`` → ``{"user": {"name": {"first": "joe"}}}``
         - ``items[][id]=1&items[][id]=2`` → ``{"items": [{"id": "1"}, {"id": "2"}]}``
+        - Two sibling items whose only key holds a list cannot be told apart
+          after encoding: ``items[][a][]=1&items[][a][]=2`` decodes to one
+          item ``{"a": ["1", "2"]}``, never to two items ``{"a": ["1"]}`` and
+          ``{"a": ["2"]}`` — bracket notation carries no index, and Rack
+          decodes the same way.
         - Regular keys (no brackets) always return a scalar string value;
           the *flat* parameter on :meth:`decode` does not affect them.
         """
