@@ -1,4 +1,5 @@
 import unittest
+from typing import Any
 
 from benedict.core import merge as _merge
 
@@ -95,6 +96,15 @@ class merge_test_case(unittest.TestCase):
             "f": 6,
         }
         self.assertEqual(d, r)
+
+    def test_merge_with_multiple_dicts_does_not_alter_arguments(self) -> None:
+        a = {"x": {"p": 1}, "y": [1]}
+        b = {"x": {"q": 2}, "y": [2]}
+        d: dict[str, Any] = {}
+        _merge(d, a, b, concat=True)
+        self.assertEqual(d, {"x": {"p": 1, "q": 2}, "y": [1, 2]})
+        self.assertEqual(a, {"x": {"p": 1}, "y": [1]})
+        self.assertEqual(b, {"x": {"q": 2}, "y": [2]})
 
     def test_merge_with_nested_dict(self) -> None:
         d = {
