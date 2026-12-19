@@ -60,6 +60,12 @@ class parse_dict_test_case(unittest.TestCase):
         self.assertFalse(b.get_bool("f2"))
         self.assertFalse(b.get_bool("f3"))
 
+    def test_get_bool_with_whitespace_str_values(self) -> None:
+        b = ParseDict({"t": " true ", "f": " false ", "l": "false, true"})
+        self.assertTrue(b.get_bool("t"))
+        self.assertFalse(b.get_bool("f", True))
+        self.assertEqual(b.get_bool_list("l"), [False, True])
+
     def test_get_bool_list(self) -> None:
         d = {
             "a": "1,YES,True,0,NO,False,XXX",
