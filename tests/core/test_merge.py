@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
+from benedict import benedict
 from benedict.core import merge as _merge
 
 
@@ -238,3 +239,13 @@ class merge_test_case(unittest.TestCase):
             },
         }
         self.assertEqual(d, r)
+
+    def test_merge_with_frozen_nested_dict(self) -> None:
+        nested = benedict({"x": 1})
+        nested.freeze()
+        a = {"a": nested}
+        b = {"a": {"y": 2}}
+        d: dict[str, Any] = {}
+        _merge(d, a, b)
+        self.assertEqual(d, {"a": {"x": 1, "y": 2}})
+        self.assertEqual(nested, {"x": 1})
