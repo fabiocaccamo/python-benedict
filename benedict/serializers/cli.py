@@ -14,7 +14,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     This class describes a CLI serializer.
     """
 
-    regex_keys_with_values = r"(?<!\S)-+\w[\w-]*(?=\s[^\s-])"
+    regex_keys_with_values = r"(?<!\S)-+\w[\w-]*(?=\s[^\s-]|=)"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
