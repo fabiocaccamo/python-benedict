@@ -47,6 +47,29 @@ class io_dict_query_string_test_case(io_dict_test_case):
         self.assertTrue(isinstance(d, dict))
         self.assertEqual(d, r)
 
+    def test_from_query_string_with_deeply_bracketed_keys(self) -> None:
+        # bracket notation nested deeper than one level must nest too,
+        # not stay a literal "user[address][city]" key
+        s = "user[name]=joe&user[address][city]=Rome&user[address][zip]=00100"
+        r = {
+            "user": {
+                "name": "joe",
+                "address": {"city": "Rome", "zip": "00100"},
+            }
+        }
+        d = IODict.from_query_string(s)
+        self.assertEqual(d, r)
+        d = IODict(s, format="query_string")
+        self.assertEqual(d, r)
+
+    def test_from_query_string_with_nested_array_style_keys(self) -> None:
+        s = "a[b][]=1&a[b][]=2"
+        r = {"a": {"b": ["1", "2"]}}
+        d = IODict.from_query_string(s)
+        self.assertEqual(d, r)
+        d = IODict(s, format="query_string")
+        self.assertEqual(d, r)
+
     def test_from_query_string_with_trailing_ampersand(self) -> None:
         s = "a=1&"
         r = {"a": "1"}

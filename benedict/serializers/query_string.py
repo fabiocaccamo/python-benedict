@@ -32,27 +32,46 @@ class QueryStringSerializer(
     ) -> dict[str, Any]:
         """Convert parse_qs output into nested dicts / lists for bracket keys.
 
-        - ``a[]=1&a[]=2``       → ``{"a": ["1", "2"]}``
-        - ``user[name]=joe``    → ``{"user": {"name": "joe"}}``
+        - ``a[]=1&a[]=2``               → ``{"a": ["1", "2"]}``
+        - ``user[name]=joe``            → ``{"user": {"name": "joe"}}``
+        - ``user[address][city]=Rome``  → ``{"user": {"address": {"city": "Rome"}}}``
+        - ``a[b][]=1&a[b][]=2``         → ``{"a": {"b": ["1", "2"]}}``
         - Regular keys (no brackets) always return a scalar string value;
           the *flat* parameter on :meth:`decode` does not affect them.
         """
-        _array_re = re.compile(r"^([^\[]+)\[\]$")
-        _nested_re = re.compile(r"^([^\[]+)\[([^\]]+)\]$")
+        key_re = re.compile(r"^([^\[]+)((?:\[[^\]]*\])*)$")
         result: dict[str, Any] = {}
         for key, values in data.items():
-            m_array = _array_re.match(key)
-            m_nested = _nested_re.match(key)
-            if m_array:
-                base = m_array.group(1)
-                result[base] = values
-            elif m_nested:
-                parent, child = m_nested.group(1), m_nested.group(2)
-                if parent not in result or not isinstance(result[parent], dict):
-                    result[parent] = {}
-                result[parent][child] = values[0] if len(values) == 1 else values
-            else:
+            match = key_re.match(key)
+            if not match:
                 result[key] = values[0]
+                continue
+            path = [match.group(1), *re.findall(r"\[([^\]]*)\]", match.group(2))]
+            # An empty segment is only supported in terminal position
+            # ("a[]", "a[b][]"); keep other shapes as literal keys.
+            if "" in path[1:-1]:
+                result[key] = values[0]
+                continue
+            node = result
+            for segment in path[:-1]:
+                child = node.get(segment)
+                if not isinstance(child, dict):
+                    child = {}
+                    node[segment] = child
+                node = child
+            last = path[-1]
+            if last == "":
+                # "a[]=1&a[]=2" / "a[b][]=1&a[b][]=2": node is the parent
+                # dict of the array, keyed by the previous segment.
+                parent = result
+                for segment in path[:-2]:
+                    parent = parent[segment]
+                parent[path[-2]] = values
+            elif len(path) == 1:
+                # regular keys keep the first value, as before
+                node[last] = values[0]
+            else:
+                node[last] = values[0] if len(values) == 1 else values
         return result
 
     @override
