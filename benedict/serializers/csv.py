@@ -33,6 +33,9 @@ class CSVSerializer(AbstractSerializer[str, list[dict[str, Any]]]):
         ln = 0
         data = []
         for row in r:
+            if not row:
+                # skip blank lines, like csv.DictReader does
+                continue
             if ln == 0 and columns_row:
                 if not columns:
                     columns = row

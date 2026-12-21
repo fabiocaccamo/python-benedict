@@ -56,6 +56,17 @@ class io_dict_csv_test_case(io_dict_test_case):
         self.assertTrue(isinstance(d, dict))
         self.assertEqual(d, r)
 
+    def test_from_csv_with_blank_lines(self) -> None:
+        s = "id,name\n1,Alice\n\n2,Bob\n\n"
+        r = {
+            "values": [
+                {"id": "1", "name": "Alice"},
+                {"id": "2", "name": "Bob"},
+            ],
+        }
+        d = IODict.from_csv(s)
+        self.assertEqual(d, r)
+
     # def test_from_csv_with_invalid_data(self):
     #     s = 'Lorem ipsum est in ea occaecat nisi officia.'
     #     # static method
