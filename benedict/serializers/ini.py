@@ -51,25 +51,28 @@ class INISerializer(AbstractSerializer[str, dict[str, Any]]):
                 continue
         return value
 
+    def _decode_value(self, value: Any) -> Any:
+        if type_util.is_string(value):
+            try:
+                return self._json.decode(value)
+            except JSONDecodeError:
+                pass
+        return value
+
     def decode(self, s: str, **kwargs: Any) -> dict[str, Any]:
         parser = self._get_parser(options=kwargs)
         parser.read_string(s)
         data: dict[str, Any] = {}
         for option, _ in parser.defaults().items():
-            data[option] = self._get_section_option_value(
+            value = self._get_section_option_value(
                 parser, parser.default_section, option
             )
+            data[option] = self._decode_value(value)
         for section in parser.sections():
             data[section] = {}
             for option, _ in parser.items(section):
                 value = self._get_section_option_value(parser, section, option)
-                if type_util.is_string(value):
-                    try:
-                        value_decoded = self._json.decode(value)
-                        value = value_decoded
-                    except JSONDecodeError:
-                        pass
-                data[section][option] = value
+                data[section][option] = self._decode_value(value)
         return data
 
     def encode(self, d: dict[str, Any], **kwargs: Any) -> str:
