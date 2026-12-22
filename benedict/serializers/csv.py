@@ -38,7 +38,11 @@ class CSVSerializer(AbstractSerializer[str, list[dict[str, Any]]]):
                     columns = row
                 ln += 1
                 continue
-            d = dict(zip(columns, row))
+            if columns is None and row:
+                # no header row and no explicit columns: use column
+                # indexes as names, like the xls serializer does
+                columns = list(range(len(row)))
+            d = dict(zip(columns or [], row))
             data.append(d)
             ln += 1
         return data
