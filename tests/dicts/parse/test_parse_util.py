@@ -102,6 +102,28 @@ class parse_util_test_case(unittest.TestCase):
 
         self.assertEqual(f("[0,1,2,3]"), [0, 1, 2, 3])
 
+    def test_parse_list_with_json_whitespace(self) -> None:
+        cases = [
+            (" [1, 2] ", [1, 2]),
+            ('\t\r\n[" a ", "b,c", null]\n', [" a ", "b,c", None]),
+            (" [] ", []),
+            (" {} ", None),
+        ]
+        for value, expected in cases:
+            for separator in (None, ","):
+                with self.subTest(value=value, separator=separator):
+                    self.assertEqual(
+                        parse_util.parse_list(value, separator=separator), expected
+                    )
+
+    def test_parse_list_preserves_non_json_whitespace(self) -> None:
+        for value in (" a, b ", " [a,b] ", "   ", "\u00a0[1, 2]\u00a0"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    parse_util.parse_list(value, separator=","), value.split(",")
+                )
+                self.assertIsNone(parse_util.parse_list(value, separator=None))
+
     def test_parse_list_with_invalid_json_with_separator(self) -> None:
         def f(value: Any) -> list[Any] | None:
             return parse_util.parse_list(value, separator=",")

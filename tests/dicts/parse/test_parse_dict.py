@@ -466,6 +466,13 @@ class parse_dict_test_case(unittest.TestCase):
         self.assertEqual(b.get_list("d", separator=","), [])
         self.assertEqual(b.get_list("e", [0], separator=","), [0])
 
+    def test_get_list_from_json_with_whitespace(self) -> None:
+        b = ParseDict({"items": " \n[1, 2]\t", "empty": " [] ", "object": " {} "})
+        self.assertEqual(b.get_list("items"), [1, 2])
+        self.assertEqual(b.get_list("items", separator=None), [1, 2])
+        self.assertEqual(b.get_list("empty", default=[0]), [])
+        self.assertEqual(b.get_list("object", default=[0]), [0])
+
     def test_get_list_item(self) -> None:
         d = {
             "a": (1, 2, 3, 4, 5),
