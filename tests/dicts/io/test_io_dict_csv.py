@@ -56,6 +56,28 @@ class io_dict_csv_test_case(io_dict_test_case):
         self.assertTrue(isinstance(d, dict))
         self.assertEqual(d, r)
 
+    def test_from_csv_without_columns_row(self) -> None:
+        # without a header row and without explicit columns, column
+        # indexes are used as names (like from_xls), instead of crashing
+        d = IODict.from_csv("1,Alice\n2,Freddie\n", columns_row=False)
+        self.assertEqual(
+            d,
+            {"values": [{0: "1", 1: "Alice"}, {0: "2", 1: "Freddie"}]},
+        )
+        # explicit columns keep working without a header row
+        d = IODict.from_csv(
+            "1,Alice\n2,Freddie\n", columns=["id", "name"], columns_row=False
+        )
+        self.assertEqual(
+            d,
+            {
+                "values": [
+                    {"id": "1", "name": "Alice"},
+                    {"id": "2", "name": "Freddie"},
+                ]
+            },
+        )
+
     # def test_from_csv_with_invalid_data(self):
     #     s = 'Lorem ipsum est in ea occaecat nisi officia.'
     #     # static method
