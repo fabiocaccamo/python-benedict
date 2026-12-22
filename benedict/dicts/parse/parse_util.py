@@ -264,11 +264,12 @@ def parse_int(val: int | str) -> int | None:
 
 
 def _parse_list(val: str, separator: str | None = None) -> list[Any] | None:
+    stripped_val = val.strip()
     if (
-        val.startswith("{")
-        and val.endswith("}")
-        or val.startswith("[")
-        and val.endswith("]")
+        stripped_val.startswith("{")
+        and stripped_val.endswith("}")
+        or stripped_val.startswith("[")
+        and stripped_val.endswith("]")
     ):
         try:
             serializer = JSONSerializer()
