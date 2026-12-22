@@ -70,6 +70,20 @@ class io_dict_query_string_test_case(io_dict_test_case):
         d = IODict(s, format="query_string")
         self.assertEqual(d, r)
 
+    def test_from_query_string_with_conflicting_bracketed_keys(self) -> None:
+        s = "a[b]=1&a[b][c]=2"
+        r = {"a": {"b": "1"}, "a[b][c]": "2"}
+        self.assertEqual(IODict.from_query_string(s), r)
+        self.assertEqual(IODict(s, format="query_string"), r)
+        s = "a[b][c]=2&a[b]=1"
+        r = {"a": {"b": {"c": "2"}}, "a[b]": "1"}
+        self.assertEqual(IODict.from_query_string(s), r)
+        self.assertEqual(IODict(s, format="query_string"), r)
+        s = "a=1&a[b]=2"
+        r = {"a": "1", "a[b]": "2"}
+        self.assertEqual(IODict.from_query_string(s), r)
+        self.assertEqual(IODict(s, format="query_string"), r)
+
     def test_from_query_string_with_trailing_ampersand(self) -> None:
         s = "a=1&"
         r = {"a": "1"}

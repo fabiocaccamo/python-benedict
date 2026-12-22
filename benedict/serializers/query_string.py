@@ -36,6 +36,7 @@ class QueryStringSerializer(
         - ``user[name]=joe``            → ``{"user": {"name": "joe"}}``
         - ``user[address][city]=Rome``  → ``{"user": {"address": {"city": "Rome"}}}``
         - ``a[b][]=1&a[b][]=2``         → ``{"a": {"b": ["1", "2"]}}``
+        - Conflicting bracketed keys stay literal so no value is dropped.
         - Regular keys (no brackets) always return a scalar string value;
           the *flat* parameter on :meth:`decode` does not affect them.
         """
@@ -52,26 +53,46 @@ class QueryStringSerializer(
             if "" in path[1:-1]:
                 result[key] = values[0]
                 continue
+            # A terminal "[]" assigns the list at path[:-1]
+            # ("a[]=1&a[]=2", "a[b][]=1&a[b][]=2"); regular keys keep
+            # the first value, repeated bracketed keys collect into a list.
+            if path[-1] == "":
+                assign_path, value = path[:-1], values
+            elif len(path) == 1:
+                assign_path, value = path, values[0]
+            else:
+                assign_path = path
+                value = values[0] if len(values) == 1 else values
+            # Detect a conflict before mutating: an intermediate segment
+            # already holds a scalar/list, or the terminal key was already
+            # set by a different key shape (identical keys are grouped by
+            # parse_qs). A conflicting bracketed key stays literal instead
+            # of silently dropping either value, e.g.
+            # "a[b]=1&a[b][c]=2" -> {"a": {"b": "1"}, "a[b][c]": "2"}.
             node = result
-            for segment in path[:-1]:
+            conflict = False
+            for segment in assign_path[:-1]:
+                if segment not in node:
+                    break
+                child = node[segment]
+                if not isinstance(child, dict):
+                    conflict = True
+                    break
+                node = child
+            else:
+                if assign_path[-1] in node:
+                    conflict = True
+            if conflict and len(path) > 1:
+                result[key] = value
+                continue
+            node = result
+            for segment in assign_path[:-1]:
                 child = node.get(segment)
                 if not isinstance(child, dict):
                     child = {}
                     node[segment] = child
                 node = child
-            last = path[-1]
-            if last == "":
-                # "a[]=1&a[]=2" / "a[b][]=1&a[b][]=2": node is the parent
-                # dict of the array, keyed by the previous segment.
-                parent = result
-                for segment in path[:-2]:
-                    parent = parent[segment]
-                parent[path[-2]] = values
-            elif len(path) == 1:
-                # regular keys keep the first value, as before
-                node[last] = values[0]
-            else:
-                node[last] = values[0] if len(values) == 1 else values
+            node[assign_path[-1]] = value
         return result
 
     @override
