@@ -85,6 +85,24 @@ class QueryStringSerializer(
             if conflict and len(path) > 1:
                 result[key] = value
                 continue
+            if conflict:
+                # A plain key arriving after bracketed keys for the same
+                # name ("a[b]=2&a=1") would overwrite the nested value.
+                # Flatten the existing value back to literal bracketed
+                # keys first, so both orders give the same result as
+                # "a=1&a[b]=2" -> {"a": "1", "a[b]": "2"}.
+                existing = result.pop(key)
+                stack = [(key, existing)]
+                while stack:
+                    prefix, item = stack.pop()
+                    if isinstance(item, dict):
+                        stack.extend(
+                            (f"{prefix}[{k}]", v) for k, v in item.items()
+                        )
+                    elif isinstance(item, list):
+                        result[f"{prefix}[]"] = item
+                    else:
+                        result[prefix] = item
             node = result
             for segment in assign_path[:-1]:
                 child = node.get(segment)

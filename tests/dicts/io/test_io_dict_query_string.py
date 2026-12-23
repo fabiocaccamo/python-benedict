@@ -83,6 +83,16 @@ class io_dict_query_string_test_case(io_dict_test_case):
         r = {"a": "1", "a[b]": "2"}
         self.assertEqual(IODict.from_query_string(s), r)
         self.assertEqual(IODict(s, format="query_string"), r)
+        # plain key after bracketed keys: same result, nothing dropped
+        s = "a[b]=2&a=1"
+        self.assertEqual(IODict.from_query_string(s), r)
+        self.assertEqual(IODict(s, format="query_string"), r)
+        s = "a[b][c]=2&a=1"
+        r = {"a": "1", "a[b][c]": "2"}
+        self.assertEqual(IODict.from_query_string(s), r)
+        s = "a[]=1&a[]=2&a=3"
+        r = {"a": "3", "a[]": ["1", "2"]}
+        self.assertEqual(IODict.from_query_string(s), r)
 
     def test_from_query_string_with_trailing_ampersand(self) -> None:
         s = "a=1&"
