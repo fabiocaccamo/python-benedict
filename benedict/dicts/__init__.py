@@ -47,7 +47,7 @@ from benedict.core.traverse import TraverseCallback
 from benedict.dicts.base import BaseDict
 from benedict.dicts.io import IODict
 from benedict.dicts.keyattr import KeyattrDict
-from benedict.dicts.keylist import KeylistDict
+from benedict.dicts.keylist import KeylistDict, keylist_util
 from benedict.dicts.keypath import KeypathDict, keypath_util
 from benedict.dicts.parse import ParseDict
 from benedict.serializers import JSONSerializer, YAMLSerializer
@@ -283,6 +283,28 @@ class benedict(KeyattrDict[_K, _V], KeypathDict[_V], IODict[_K, _V], ParseDict[_
         Move a dict instance value item from 'key_src' to 'key_dst'.
         If key_dst exists, its value will be overwritten.
         """
+        if overwrite and key_src != key_dest:
+            src_keys = self._parse_key(key_src)
+            dest_keys = self._parse_key(key_dest)
+            if isinstance(src_keys, list) and isinstance(dest_keys, list):
+                src_parent: Any
+                dest_parent: Any
+                src_parent, src_index, _ = keylist_util.get_item(self, src_keys)
+                dest_parent, dest_index, _ = keylist_util.get_item(self, dest_keys)
+                if (
+                    isinstance(src_parent, list)
+                    and src_parent is dest_parent
+                    and isinstance(src_index, int)
+                    and isinstance(dest_index, int)
+                ):
+                    if src_index % len(src_parent) == dest_index % len(src_parent):
+                        return
+                    # Overwrite before removing the source so the destination
+                    # still refers to the original list index.
+                    self[key_dest] = self[key_src]
+                    self.pop(key_src)
+                    return
+
         _move(self, key_src, key_dest, overwrite=overwrite)  # type: ignore[misc]
 
     def nest(
