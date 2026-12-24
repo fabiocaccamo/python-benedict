@@ -1701,6 +1701,56 @@ b:
         }
         self.assertEqual(b, r)
 
+    def test_move_overwrites_existing_list_item(self) -> None:
+        cases = (
+            ("steps[0]", "steps[1]", ["extract", "load"]),
+            ("steps[0]", "steps[2]", ["transform", "extract"]),
+            ("steps[2]", "steps[0]", ["load", "transform"]),
+            ("steps[-3]", "steps[-1]", ["transform", "extract"]),
+            (["steps", 0], ["steps", 1], ["extract", "load"]),
+            ("steps[0]", "steps[-3]", ["extract", "transform", "load"]),
+        )
+        for source, destination, expected in cases:
+            with self.subTest(source=source, destination=destination):
+                b = benedict({"steps": ["extract", "transform", "load"]})
+                b.move(source, destination)
+                self.assertEqual(b["steps"], expected)
+
+    def test_move_list_item_with_overwrite_disabled(self) -> None:
+        b = benedict({"steps": ["extract", "transform", "load"]})
+        with self.assertRaises(KeyError):
+            b.move("steps[0]", "steps[1]", overwrite=False)
+        self.assertEqual(b["steps"], ["extract", "transform", "load"])
+
+    def test_move_missing_destination_list_item(self) -> None:
+        b = benedict({"steps": ["extract", "transform", "load"]})
+        b.move("steps[0]", "steps[3]")
+        self.assertEqual(b["steps"], ["transform", "load", None, "extract"])
+
+    def test_move_missing_source_list_item(self) -> None:
+        b = benedict({"steps": ["extract", "transform", "load"]})
+        with self.assertRaises(KeyError):
+            b.move("steps[10]", "steps[1]")
+        self.assertEqual(b["steps"], ["extract", "transform", "load"])
+
+    def test_move_nested_list_with_custom_separator(self) -> None:
+        b = benedict(
+            {"plan": {"steps": ["extract", "transform", "load"]}},
+            keypath_separator="/",
+        )
+        b.move("plan/steps[0]", ["plan", "steps", 2])
+        self.assertEqual(b["plan/steps"], ["transform", "extract"])
+
+    def test_move_literal_indexed_key(self) -> None:
+        b = benedict({"steps[0]": "literal", "steps": ["extract", "transform"]})
+        b.move("steps[0]", "steps[1]")
+        self.assertEqual(b, {"steps": ["extract", "literal"]})
+
+    def test_move_between_separate_lists(self) -> None:
+        b = benedict({"source": ["extract", "transform"], "target": ["load"]})
+        b.move("source[0]", "target[0]")
+        self.assertEqual(b, {"source": ["transform"], "target": ["extract"]})
+
     def test_nest(self) -> None:
         d = {
             "values": [
