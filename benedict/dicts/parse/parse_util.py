@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import date, datetime
+import sys
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, DecimalException
 
 try:
     import ftfy
     import phonenumbers
     from dateutil import parser as date_parser
+    from dateutil import tz
     from MailChecker import MailChecker
     from phonenumbers import PhoneNumberFormat, phonenumberutil
 
@@ -173,7 +175,16 @@ def _parse_datetime_without_format(val: str) -> datetime | None:
 
 def _parse_datetime_from_timestamp(val: str | int | float) -> datetime | None:
     try:
-        return datetime.fromtimestamp(float(val))
+        timestamp = float(val)
+        try:
+            return datetime.fromtimestamp(timestamp)
+        except OSError:
+            if sys.platform == "win32":
+                # Timestamps before 1970 are not supported before Python 3.15.
+                epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+                utc_datetime = epoch + timedelta(seconds=timestamp)
+                return utc_datetime.astimezone(tz.tzwinlocal()).replace(tzinfo=None)
+            raise
     except Exception:
         return None
 
