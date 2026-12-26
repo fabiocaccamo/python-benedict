@@ -578,6 +578,15 @@ class benedict_test_case(unittest.TestCase):
                 self.assertIsInstance(result, benedict)
                 self.assertEqual(source, {key: {"child": 1}, "child": 2})
 
+    def test_flatten_empty_containers_round_trip(self) -> None:
+        data = {"a": [{}, 1, [], 2, {}]}
+        flat = benedict(data).flatten(indexes=True)
+        self.assertEqual(
+            flat,
+            {"a[0]": {}, "a[1]": 1, "a[2]": [], "a[3]": 2, "a[4]": {}},
+        )
+        self.assertEqual(flat.unflatten(), data)
+
     def test_flatten_empty_parent_keys_round_trip(self) -> None:
         for separator in ("_", "/"):
             with self.subTest(separator=separator):
