@@ -22,7 +22,7 @@ def _flatten_list(
     new_dict = base_dict
     for i, value in enumerate(ls):
         new_key = f"{base_key}[{i}]"
-        if isinstance(value, Mapping):
+        if isinstance(value, Mapping) and value:
             # nested items are written directly into new_dict
             _flatten_item(
                 value,
@@ -31,7 +31,7 @@ def _flatten_list(
                 separator=separator,
                 indexes=indexes,
             )
-        elif isinstance(value, (list, tuple)):
+        elif isinstance(value, (list, tuple)) and value:
             _flatten_list(
                 value,
                 base_dict=new_dict,
