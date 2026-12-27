@@ -1716,6 +1716,49 @@ b:
                 b.move(source, destination)
                 self.assertEqual(b["steps"], expected)
 
+    def test_move_into_another_list_items_child(self) -> None:
+        cases: tuple[tuple[str | list[str | int], str | list[str | int], bool], ...] = (
+            ("a[0]", "a[1].child", True),
+            ("a[-2]", "a[-1].child", True),
+            (["a", 0], ["a", 1, "child"], True),
+            ("a[0]", "a[1].child", False),
+        )
+        for source, destination, overwrite in cases:
+            with self.subTest(
+                source=source, destination=destination, overwrite=overwrite
+            ):
+                b = benedict({"a": [{"x": 1}, {"x": 2}]})
+                b.move(source, destination, overwrite=overwrite)
+                self.assertEqual(b, {"a": [{"x": 2, "child": {"x": 1}}]})
+
+    def test_move_into_existing_child_of_another_list_item(self) -> None:
+        b = benedict({"a": [{"x": 1}, {"x": 2, "child": "old"}]})
+        with self.assertRaises(KeyError):
+            b.move("a[0]", "a[1].child", overwrite=False)
+        self.assertEqual(b, {"a": [{"x": 1}, {"x": 2, "child": "old"}]})
+        b.move("a[0]", "a[1].child")
+        self.assertEqual(b, {"a": [{"x": 2, "child": {"x": 1}}]})
+
+    def test_move_into_earlier_list_items_nested_child(self) -> None:
+        b = benedict({"a": [{"x": 1}, {"x": 2}]})
+        b.move("a[-1]", "a[-2].nested.child")
+        self.assertEqual(b, {"a": [{"x": 1, "nested": {"child": {"x": 2}}}]})
+
+    def test_move_into_nested_list_item_with_custom_separator(self) -> None:
+        b = benedict({"outer": {"a": [{"x": 1}, {"x": 2}]}}, keypath_separator="/")
+        b.move("outer/a[0]", "outer/a[1]/child")
+        self.assertEqual(b, {"outer": {"a": [{"x": 2, "child": {"x": 1}}]}})
+
+    def test_move_into_missing_nested_list_item(self) -> None:
+        b = benedict({"a": [{"x": 1}, {"x": 2}]})
+        b.move("a[0]", "a[2].child")
+        self.assertEqual(b, {"a": [{"x": 2}, None, {"child": {"x": 1}}]})
+
+    def test_move_into_own_child_keeps_pop_then_write_behavior(self) -> None:
+        b = benedict({"a": [{"x": 1}]})
+        b.move("a[0]", "a[0].child")
+        self.assertEqual(b, {"a": [{"child": {"x": 1}}]})
+
     def test_move_list_item_with_overwrite_disabled(self) -> None:
         b = benedict({"steps": ["extract", "transform", "load"]})
         with self.assertRaises(KeyError):
