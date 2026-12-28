@@ -55,6 +55,22 @@ class io_dict_cli_test_case(io_dict_test_case):
         }
         self.assertEqual(IODict.from_cli(s), expected)
 
+    def test_from_cli_with_quoted_values(self) -> None:
+        # A quoted value containing spaces is a single value, and a
+        # "--key"-looking word inside quotes is not an option.
+        s = '--name "John Doe" --msg "hello --world" --age 30'
+        expected = {
+            "name": '"John Doe"',
+            "msg": '"hello --world"',
+            "age": "30",
+        }
+        self.assertEqual(IODict.from_cli(s), expected)
+        self.assertEqual(IODict(s, format="cli"), expected)
+
+        s = "--name 'John Doe' --age 30"
+        expected = {"name": "'John Doe'", "age": "30"}
+        self.assertEqual(IODict.from_cli(s), expected)
+
     def test_from_cli_with_invalid_arguments(self) -> None:
         s = """--help -h"""
         # static method

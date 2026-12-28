@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from argparse import ArgumentError, ArgumentParser
 from collections import Counter
-from re import Pattern, finditer
-from typing import Any, NoReturn, cast
+from re import Pattern, finditer, fullmatch
+from shlex import split as shlex_split
+from typing import Any, NoReturn
 
 from benedict.serializers.abstract import AbstractSerializer
 from benedict.utils import type_util
@@ -59,8 +60,25 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     def decode(self, s: str | None = None, **kwargs: Any) -> dict[str, Any]:
         parser = self._get_parser(options=kwargs)
 
-        keys_with_values = set(self.parse_keys(self.regex_keys_with_values, s))
-        all_keys = Counter(self.parse_keys(self.regex_all_keys, s))
+        # Tokenize with shlex so a quoted value containing spaces (or a
+        # "--key"-looking word) stays a single value instead of being
+        # split apart. posix=False keeps the quotes themselves, matching
+        # the existing handling of quoted values. Fall back to a plain
+        # split for unbalanced quotes.
+        try:
+            tokens = shlex_split(s or "", posix=False)
+        except ValueError:
+            tokens = (s or "").split()
+
+        def is_key(token: str) -> bool:
+            return fullmatch(r"-+\w[\w-]*", token) is not None
+
+        keys_with_values = {
+            token
+            for index, token in enumerate(tokens[:-1])
+            if is_key(token) and not tokens[index + 1].startswith("-")
+        }
+        all_keys = Counter(token for token in tokens if is_key(token))
         for key in all_keys:
             count = all_keys[key]
 
@@ -94,7 +112,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
                 raise ValueError from error
 
         try:
-            args = parser.parse_args(cast("str", s).split())
+            args = parser.parse_args(tokens)
         except BaseException as error:
             raise ValueError from error
 
