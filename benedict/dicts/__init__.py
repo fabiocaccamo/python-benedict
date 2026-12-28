@@ -47,7 +47,7 @@ from benedict.core.traverse import TraverseCallback
 from benedict.dicts.base import BaseDict
 from benedict.dicts.io import IODict
 from benedict.dicts.keyattr import KeyattrDict
-from benedict.dicts.keylist import KeylistDict
+from benedict.dicts.keylist import KeylistDict, keylist_util
 from benedict.dicts.keypath import KeypathDict, keypath_util
 from benedict.dicts.parse import ParseDict
 from benedict.serializers import JSONSerializer, YAMLSerializer
@@ -284,6 +284,42 @@ class benedict(KeyattrDict[_K, _V], KeypathDict[_V], IODict[_K, _V], ParseDict[_
         Move a dict instance value item from 'key_src' to 'key_dst'.
         If key_dst exists, its value will be overwritten.
         """
+        if key_src != key_dest and (overwrite or key_dest not in self):
+            src_keys = self._parse_key(key_src)
+            dest_keys = self._parse_key(key_dest)
+            if isinstance(src_keys, list) and isinstance(dest_keys, list):
+                src_parent: Any
+                dest_parent: Any
+                src_parent, src_index, _ = keylist_util.get_item(self, src_keys)
+                if isinstance(src_parent, list) and isinstance(src_index, int):
+                    src_position = src_index % len(src_parent)
+                    for i, (dest_parent, dest_index, _) in enumerate(
+                        keylist_util.get_items(self, dest_keys)
+                    ):
+                        if dest_parent is not src_parent or not isinstance(
+                            dest_index, int
+                        ):
+                            continue
+                        dest_position = dest_index % len(src_parent)
+                        if i == len(dest_keys) - 1:
+                            if src_position == dest_position:
+                                return
+                            # Overwrite before removing the source so the
+                            # destination still refers to the original index.
+                            self[key_dest] = self[key_src]
+                            self.pop(key_src)
+                            return
+                        if src_position == dest_position:
+                            # Do not write into the source's own descendants.
+                            break
+                        # The destination is inside a different existing item
+                        # of the source list. Preserve that item's position
+                        # across the removal, including for negative indexes.
+                        dest_keys = dest_keys.copy()
+                        dest_keys[i] = dest_position - (src_position < dest_position)
+                        self[dest_keys] = self.pop(key_src)
+                        return
+
         _move(self, key_src, key_dest, overwrite=overwrite)  # type: ignore[misc]
 
     def nest(
