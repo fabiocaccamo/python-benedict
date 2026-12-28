@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -154,6 +154,18 @@ class parse_dict_test_case(unittest.TestCase):
         }
         b = ParseDict(d)
         self.assertEqual(b.get_datetime("a"), datetime.fromtimestamp(ts))
+
+    def test_get_datetime_with_timestamp_before_1970(self) -> None:
+        one_day = 60 * 60 * 24
+        d = {
+            "a": -one_day,
+            "b": f"-{one_day}.5",
+        }
+        b = ParseDict(d)
+        r = datetime.fromtimestamp(0) - timedelta(days=1)
+        self.assertEqual(b.get_datetime("a"), r)
+        self.assertEqual(b.get_datetime("b"), r - timedelta(seconds=0.5))
+        self.assertEqual(b.get_date("a"), r.date())
 
     def test_get_datetime_with_valid_format(self) -> None:
         d = {
