@@ -138,7 +138,7 @@ def _parse_with(  # type: ignore[misc]
 
 
 def _parse_bool(val: str) -> bool | None:
-    val = val.lower()
+    val = val.strip().lower()
     if val in ["1", "true", "yes", "ok", "on"]:
         return True
     elif val in ["0", "false", "no", "ko", "off"]:
