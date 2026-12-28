@@ -176,13 +176,14 @@ class IODict(BaseDict[_K, _V]):
     def from_xls(
         cls,
         s: Path | str,
-        sheet: int = 0,
+        sheet: int | str = 0,
         columns: Any = None,
         columns_row: bool = True,
         **kwargs: Any,
     ) -> Self:
         """
         Load and decode XLS files (".xls", ".xlsx", ".xlsm") from url, filepath or data-string.
+        Select a sheet by index or name. Exact names take precedence over slugified names.
         Decoder specific options can be passed using kwargs:
         - https://openpyxl.readthedocs.io/ (for .xlsx and .xlsm files)
         - https://pypi.org/project/xlrd/ (for .xls files)

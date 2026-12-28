@@ -1,7 +1,10 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from unittest.mock import patch
 
 from decouple import config
+from openpyxl import Workbook
 
 from benedict.dicts.io import IODict
 from benedict.exceptions import ExtrasRequireModuleNotFoundError
@@ -71,6 +74,23 @@ class io_dict_xls_test_case(io_dict_test_case):
                 d = IODict(filepath)
                 self.assertTrue(isinstance(d, dict))
                 self.assertEqual(d, expected_dict)
+
+    def test_from_xls_prefers_exact_sheet_name(self) -> None:
+        with TemporaryDirectory() as directory:
+            filepath = Path(directory) / "sales.xlsx"
+            workbook = Workbook(write_only=True)
+            for title, total in [("Q1 Sales", 10), ("Q1-Sales", 20), ("Q2 Sales", 30)]:
+                sheet = workbook.create_sheet(title)
+                sheet.append(["Total"])
+                sheet.append([total])
+            workbook.save(filepath)
+
+            for name, expected in [("Q1-Sales", 20), ("q2-sales", 30)]:
+                with self.subTest(sheet=name):
+                    self.assertEqual(
+                        IODict.from_xls(filepath, sheet=name),
+                        {"values": [{"total": expected}]},
+                    )
 
     def test_from_xls_with_numeric_column_names(self) -> None:
         expected = {
