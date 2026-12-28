@@ -52,6 +52,32 @@ class BaseDict(dict[_K, _V]):
                 cls._unwrapping_ids.discard(value_id)
         return value
 
+    @staticmethod
+    def _unwrap_dict(value: Any) -> Any:
+        while isinstance(value, BaseDict) and value._dict is not None:
+            value = value._dict
+        return value
+
+    @classmethod
+    def _contains_reference(cls, value: Any, target: object) -> bool:
+        seen: set[int] = set()
+        stack: list[Any] = [value]
+        while stack:
+            current = cls._unwrap_dict(stack.pop())
+            if current is target:
+                return True
+            current_id = id(current)
+            if current_id in seen:
+                continue
+            seen.add(current_id)
+            if isinstance(current, BaseDict):
+                stack.extend(dict.values(current))
+            elif isinstance(current, Mapping):
+                stack.extend(current.values())
+            elif isinstance(current, (list, tuple)):
+                stack.extend(current)
+        return False
+
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
         obj = super().__new__(cls)
         # bypass subclass __setattr__ (e.g. KeyattrDict) which may access _dict before it exists
@@ -156,15 +182,21 @@ class BaseDict(dict[_K, _V]):
         self._check_frozen()
         value = self._get_dict_or_value(value)
         if self._dict is not None:
-            is_dict_item = key in self._dict and isinstance(self._dict[key], dict)
-            is_dict_value = isinstance(value, dict)
-            if is_dict_item and is_dict_value:
-                if self._dict[key] is value:
-                    # prevent clearing dict instance when assigning value to itself. fix #294
-                    return
-                self._dict[key].clear()  # type: ignore[attr-defined]
-                self._dict[key].update(value)  # type: ignore[attr-defined]
-                return
+            if key in self._dict:
+                target = self._dict[key]
+                target_dict = self._unwrap_dict(target)
+                if (
+                    isinstance(target, dict)
+                    and isinstance(target_dict, dict)
+                    and isinstance(value, dict)
+                ):
+                    if target_dict is self._unwrap_dict(value):
+                        # prevent clearing dict instance when assigning value to itself. fix #294
+                        return
+                    if not self._contains_reference(value, target_dict):
+                        target.clear()
+                        target.update(value)
+                        return
             self._dict[key] = value
             return
         super().__setitem__(key, value)

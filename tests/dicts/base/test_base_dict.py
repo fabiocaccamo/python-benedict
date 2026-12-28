@@ -836,3 +836,165 @@ class base_dict_update_keywords_test_case(unittest.TestCase):
                         expected.update(*args, **kwargs)
                         self.assertIsNone(value.update(*args, **kwargs))
                         self.assertEqual(value, expected)
+
+
+class base_dict_setitem_nested_reference_test_case(unittest.TestCase):
+    def test_wrapping_existing_dict_preserves_contents(self) -> None:
+        for dict_type in (BaseDict, benedict):
+            for via_raw in (False, True):
+                with self.subTest(dict_type=dict_type, via_raw=via_raw):
+                    original = {"x": 1}
+                    source = {"a": original}
+                    b = dict_type(source)
+                    ref = original if via_raw else b["a"]
+                    b["a"] = {"wrapped": ref}
+                    self.assertEqual(b, {"a": {"wrapped": {"x": 1}}})
+                    self.assertEqual(source, {"a": {"wrapped": {"x": 1}}})
+                    self.assertIs(source["a"]["wrapped"], original)
+                    if isinstance(b, benedict):
+                        self.assertEqual(b.to_json(), '{"a": {"wrapped": {"x": 1}}}')
+
+    def test_wrapping_via_keyattr_keypath_and_keylist(self) -> None:
+        source = {"a": {"x": 1}}
+        b = benedict(source)
+        b.a = {"wrapped": b.a}
+        self.assertEqual(b, {"a": {"wrapped": {"x": 1}}})
+
+        for wrapped in (False, True):
+            for key in ("a.b", ["a", "b"]):
+                with self.subTest(wrapped=wrapped, key=key):
+                    raw = {"a": {"b": {"x": 1}}}
+                    d = benedict(raw) if wrapped else benedict(a={"b": {"x": 1}})
+                    d[key] = {"wrapped": d[key]}
+                    self.assertEqual(d, {"a": {"b": {"wrapped": {"x": 1}}}})
+                    self.assertEqual(d.to_json(), '{"a": {"b": {"wrapped": {"x": 1}}}}')
+
+    def test_wrapping_through_nested_containers(self) -> None:
+        cases = (
+            ("nested_dict", lambda ref, _raw: {"outer": {"inner": ref}}),
+            ("list", lambda ref, _raw: {"items": [ref]}),
+            ("tuple", lambda ref, _raw: {"pair": (ref, 2)}),
+            (
+                "mapping_proxy",
+                lambda ref, _raw: {"proxy": MappingProxyType({"inner": ref})},
+            ),
+            ("owned_benedict", lambda ref, _raw: {"holder": benedict(inner=ref)}),
+            (
+                "owned_benedict_in_list",
+                lambda ref, _raw: {"holders": [benedict(inner=ref)]},
+            ),
+            (
+                "base_dict_wrapper_in_list",
+                lambda _ref, raw: {"items": [BaseDict(raw)]},
+            ),
+        )
+        for name, build_value in cases:
+            with self.subTest(case=name):
+                original = {"x": 1}
+                source: dict[str, Any] = {"a": original}
+                b = benedict(source)
+                b["a"] = build_value(b["a"], original)
+                self.assertEqual(original, {"x": 1})
+                if name == "mapping_proxy":
+                    self.assertEqual(source["a"]["proxy"]["inner"], {"x": 1})
+                else:
+                    self.assertEqual(b["a"], build_value({"x": 1}, {"x": 1}))
+
+    def test_owned_nested_benedict_is_not_mutated_during_reference_check(self) -> None:
+        inner_item = {"k": 2}
+        items = [inner_item]
+        holder = benedict(items=items, check_keys=False)
+        self.assertIs(type(items[0]), dict)
+        source: dict[str, Any] = {"a": {"x": 1}}
+        b = BaseDict(source)
+        b["a"] = {"holders": [holder]}
+        self.assertIs(type(items[0]), dict)
+        self.assertIs(items[0], inner_item)
+        self.assertEqual(b, {"a": {"holders": [{"items": [{"k": 2}]}]}})
+
+    def test_assigning_root_to_existing_dict_key_preserves_old_dict(self) -> None:
+        old_a = {"x": 1}
+        source: dict[str, Any] = {"a": old_a}
+        b = benedict(source)
+        b["a"] = b
+        self.assertIs(source["a"], source)
+        self.assertEqual(old_a, {"x": 1})
+
+    def test_unrelated_and_cyclic_dict_assignments_still_update_in_place(self) -> None:
+        original = {"x": 1}
+        source: dict[str, Any] = {"a": original}
+        b = benedict(source)
+        sub = b["a"]
+        shared = {"k": 1}
+        b["a"] = {"p": shared, "q": shared}
+        self.assertIs(source["a"], original)
+        self.assertEqual(sub, {"p": {"k": 1}, "q": {"k": 1}})
+
+        cyclic: dict[str, Any] = {}
+        cyclic["self"] = cyclic
+        b_base = BaseDict(source)
+        b_base["a"] = {"cyc": cyclic}
+        self.assertIs(source["a"], original)
+        self.assertIs(source["a"]["cyc"], cyclic)
+
+        # Direct self-assignment remains a no-op preserving identity (#294).
+        d_self = {"a": {"x": 1}}
+        old_self = d_self["a"]
+        b_self = benedict(d_self)
+        b_self["a"] = b_self["a"]
+        self.assertIs(d_self["a"], old_self)
+        self.assertEqual(b_self, {"a": {"x": 1}})
+
+        # Promoting a child dict still works.
+        b_child = benedict({"a": {"b": {"x": 1}}})
+        b_child["a"] = b_child["a.b"]
+        self.assertEqual(b_child, {"a": {"x": 1}})
+
+    def test_wrapped_base_dict_target_in_backing_dict(self) -> None:
+        # Wrapping a target stored as a wrapped BaseDict in the backing dict
+        # must not clear the underlying dict or create a cycle.
+        for dict_type in (BaseDict, benedict):
+            with self.subTest(dict_type=dict_type, case="wrap"):
+                inner = {"x": 1}
+                source: dict[str, Any] = {}
+                b = dict_type(source)
+                source["a"] = BaseDict(inner)
+                b["a"] = {"wrapped": b["a"]}
+                self.assertEqual(inner, {"x": 1})
+                self.assertEqual(b, {"a": {"wrapped": {"x": 1}}})
+                self.assertEqual(source, {"a": {"wrapped": {"x": 1}}})
+
+            with self.subTest(dict_type=dict_type, case="self_assign"):
+                inner = {"x": 1}
+                source = {}
+                b = dict_type(source)
+                source["a"] = BaseDict(inner)
+                b["a"] = b["a"]
+                self.assertEqual(inner, {"x": 1})
+                self.assertEqual(b, {"a": {"x": 1}})
+
+        # Direct self-assignment through a BaseDict wrapper on benedict is a no-op.
+        inner = {"x": 1}
+        source = {"a": inner}
+        b_ben = benedict(source)
+        b_ben["a"] = BaseDict(inner)
+        self.assertIs(source["a"], inner)
+        self.assertEqual(b_ben, {"a": {"x": 1}})
+
+        # A wrapped BaseDict backed by a read-only MappingProxyType replaces cleanly
+        # instead of attempting .clear() on the proxy.
+        proxy_source: dict[str, Any] = {}
+        b_proxy = BaseDict(proxy_source)
+        proxy_source["a"] = BaseDict(MappingProxyType({"x": 1}))
+        b_proxy["a"] = {"y": 2}
+        self.assertEqual(b_proxy, {"a": {"y": 2}})
+        self.assertEqual(proxy_source, {"a": {"y": 2}})
+
+        # A frozen wrapped BaseDict target still enforces freezing on unrelated updates.
+        frozen_inner = {"x": 1}
+        frozen_source: dict[str, Any] = {}
+        b_frozen = BaseDict(frozen_source)
+        frozen_source["a"] = BaseDict(frozen_inner).freeze()
+        with self.assertRaisesRegex(TypeError, "frozen"):
+            b_frozen["a"] = {"y": 2}
+        self.assertEqual(frozen_inner, {"x": 1})
