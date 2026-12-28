@@ -206,3 +206,10 @@ class flatten_test_case(unittest.TestCase):
         #     'd_e': 5,
         # }
         # self.assertEqual(o, r)
+
+    def test_flatten_preserves_empty_dicts(self) -> None:
+        # Empty dicts are leaves, not dropped: flattening must not lose
+        # keys (empty dicts inside lists are already preserved).
+        self.assertEqual(_flatten({"a": {}}), {"a": {}})
+        self.assertEqual(_flatten({"a": {"b": {}}, "c": 1}), {"a_b": {}, "c": 1})
+        self.assertEqual(_flatten({"a": {"b": {}}}, indexes=True), {"a_b": {}})
