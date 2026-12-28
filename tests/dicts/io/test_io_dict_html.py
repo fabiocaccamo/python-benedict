@@ -29,6 +29,31 @@ class io_dict_html_test_case(io_dict_test_case):
         self.assertTrue(isinstance(d, dict))
         self.assertEqual(d["html"]["head"]["title"], expected_title)
 
+    def test_from_html_with_script_containing_comparison_operators(self) -> None:
+        script = "if (a < b && c) { run(); }"
+        s = f"<html><head><script>{script}</script></head><body><p>ok</p></body></html>"
+        d = IODict.from_html(s)
+        self.assertEqual(d["html"]["head"]["script"], script)
+        self.assertEqual(d["html"]["body"]["p"], "ok")
+
+    def test_from_html_preserves_raw_text_entities_and_comments(self) -> None:
+        cases = (
+            ("script", "var x = '&lt;&amp;&gt;';", "var x = '<&>';"),
+            (
+                "style",
+                '.x::before { content: "&lt;&amp;&gt;"; }',
+                '.x::before { content: "<&>"; }',
+            ),
+        )
+        for tag, text, expected in cases:
+            with self.subTest(tag=tag):
+                s = f"<html><head><{tag}>{text}</{tag}></head></html>"
+                d = IODict.from_html(s)
+                self.assertEqual(d["html"]["head"][tag], expected)
+        s = "<html><head><script><!-- if (a < b && c) { run(); } --></script></head></html>"
+        d = IODict.from_html(s)
+        self.assertIsNone(d["html"]["head"]["script"])
+
     @patch("benedict.serializers.html.html_installed", False)
     def test_from_html_with_valid_file_valid_content_but_xls_extra_not_installed(
         self,
