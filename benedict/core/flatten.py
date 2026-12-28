@@ -60,8 +60,9 @@ def _flatten_item(
     for key in keys:
         new_key = _flatten_key(base_key, key, separator)
         value = d.get(key, None)
-        if isinstance(value, Mapping):
+        if isinstance(value, Mapping) and value:
             # nested items are written directly into new_dict
+            # (an empty mapping is a leaf value, like in _flatten_list)
             _flatten_item(
                 value,
                 base_dict=new_dict,
