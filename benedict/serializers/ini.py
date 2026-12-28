@@ -83,7 +83,7 @@ class INISerializer(AbstractSerializer[str, dict[str, Any]]):
             section = key
             parser.add_section(section)
             for option_key, option_value in value.items():
-                if type_util.is_dict(option_value):
+                if type_util.is_dict_or_list_or_tuple(option_value):
                     parser.set(section, option_key, self._json.encode(option_value))
                 else:
                     parser.set(section, option_key, option_value)

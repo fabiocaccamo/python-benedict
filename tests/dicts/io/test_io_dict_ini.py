@@ -299,6 +299,12 @@ ForwardX11 = no
         s = d.to_ini()
         self.assertEqual(d, IODict.from_ini(s))
 
+    def test_to_ini_with_list_values(self) -> None:
+        d = IODict({"app": {"hosts": ["a", "b"], "flags": [True, None], "empty": []}})
+        s = d.to_ini()
+        self.assertIn('hosts = ["a", "b"]', s)
+        self.assertEqual(IODict.from_ini(s), d)
+
     def test_to_ini_with_valueless_options(self) -> None:
         d = IODict({"flag": None, "app": {"flag": None, "empty": "", "count": 2}})
         s = d.to_ini(allow_no_value=True)
