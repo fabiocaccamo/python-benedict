@@ -55,6 +55,22 @@ class io_dict_cli_test_case(io_dict_test_case):
         }
         self.assertEqual(IODict.from_cli(s), expected)
 
+    def test_from_cli_with_equals_sign_values(self) -> None:
+        s = (
+            "--count=5 --name=foo-bar --url=https://example.com?a=b "
+            "--tag=a --tag=b --empty= --verbose"
+        )
+        expected = {
+            "count": "5",
+            "name": "foo-bar",
+            "url": "https://example.com?a=b",
+            "tag": ["a", "b"],
+            "empty": "",
+            "verbose": True,
+        }
+        self.assertEqual(IODict.from_cli(s), expected)
+        self.assertEqual(IODict(s, format="cli"), expected)
+
     def test_from_cli_with_invalid_arguments(self) -> None:
         s = """--help -h"""
         # static method
