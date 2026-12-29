@@ -8,6 +8,13 @@ class keylists_test_case(unittest.TestCase):
     This class describes a keylists test case.
     """
 
+    def test_keylists_with_root_sequence(self) -> None:
+        items = [{"name": "Ada"}, [1, 2]]
+        expected = [["[0]"], ["[0]", "name"], ["[1]"], ["[1][0]"], ["[1][1]"]]
+        self.assertEqual(_keylists(items, indexes=True), expected)
+        self.assertEqual(_keylists(tuple(items), indexes=True), expected)
+        self.assertEqual(_keylists(items, indexes=False), [])
+
     def test_keylists(self) -> None:
         i = {
             "a": 1,
