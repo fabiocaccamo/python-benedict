@@ -27,6 +27,9 @@ class CSVSerializer(AbstractSerializer[str, list[dict[str, Any]]]):
             kwargs.setdefault("quoting", csv.QUOTE_ALL)
         columns = kwargs.pop("columns", None)
         columns_row = kwargs.pop("columns_row", True)
+        # strip a UTF-8 BOM (common in Excel exports) so it does not
+        # end up in the first column name / cell
+        s = s.removeprefix("\ufeff")
         # let csv handle line endings and preserve newlines in quoted fields
         f = StringIO(s, newline="")
         r = csv.reader(f, **kwargs)

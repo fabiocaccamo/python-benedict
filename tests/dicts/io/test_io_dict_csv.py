@@ -76,6 +76,12 @@ class io_dict_csv_test_case(io_dict_test_case):
     #     with self.assertRaises(ValueError):
     #         IODict(s, format='csv')
 
+    def test_from_csv_with_bom_string(self) -> None:
+        # BOM passed as string data (not via file) must not pollute the
+        # first column name
+        d = IODict.from_csv("\ufeffname,age\nAnna,30\n")
+        self.assertEqual(d["values"], [{"name": "Anna", "age": "30"}])
+
     def test_from_csv_with_valid_file_valid_content(self) -> None:
         filepath = self.input_path("valid-content.csv")
         # static method
