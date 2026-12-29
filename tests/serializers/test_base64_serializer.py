@@ -19,6 +19,14 @@ class base64_serializer_test_case(unittest.TestCase):
                 encoded = base64.b64encode(text.encode(encoding)).decode("ascii")
                 self.assertEqual(serializer.decode(encoded, encoding=encoding), text)
 
+    def test_decode_urlsafe_base64(self) -> None:
+        serializer = Base64CoreSerializer()
+        for payload in (b"\xfb\xff", b"\xfb\xff\xfe hello?"):
+            encoded = base64.urlsafe_b64encode(payload).decode("ascii")
+            for value in (encoded, encoded.rstrip("=")):
+                with self.subTest(value=value):
+                    self.assertEqual(serializer.decode(value, encoding=None), payload)
+
     def test_encode_base64(self) -> None:
         serializer = Base64CoreSerializer()
         text = "hello world"
