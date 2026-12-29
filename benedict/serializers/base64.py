@@ -25,6 +25,9 @@ class Base64CoreSerializer(AbstractSerializer[str, str | bytes]):
     def _fix_url_encoding_and_padding(self, s: str) -> str:
         # fix urlencoded chars
         s = unquote(s)
+        # fix urlsafe alphabet chars ("-" and "_" instead of "+" and "/"),
+        # otherwise b64decode silently discards them and corrupts the data
+        s = s.translate(str.maketrans("-_", "+/"))
         # fix padding
         m = len(s) % 4
         if m != 0:
