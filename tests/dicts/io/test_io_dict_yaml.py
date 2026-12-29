@@ -116,6 +116,21 @@ b:
         with self.assertRaises(ValueError):
             IODict(filepath, format="yaml")
 
+    def test_from_yaml_with_valid_url_with_query_string(self) -> None:
+        for url in (
+            "https://example.com/valid-content.yml?expires=123&signature=abc",
+            "https://example.com/download?file=valid-content.yml",
+        ):
+            with (
+                self.subTest(url=url),
+                patch(
+                    "benedict.dicts.io.io_util.fsutil.read_file_from_url",
+                    return_value="a: 1\n",
+                ),
+            ):
+                d = IODict(url)
+                self.assertEqual(d, {"a": 1})
+
     def test_from_yaml_with_valid_url_valid_content(self) -> None:
         url = self.input_url("valid-content.yml")
         # static method

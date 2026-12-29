@@ -34,6 +34,9 @@ def autodetect_format(s: Any) -> str | None:
     s = str(s)
     if any([is_url(s), is_s3(s), is_filepath(s)]):
         autodetected_format = get_format_by_path(s)
+        if autodetected_format is None and is_url(s):
+            # the extension can stand before a query string, as in signed links
+            autodetected_format = get_format_by_path(urlparse(s).path)
         # never auto-detect pickle, decoding it executes arbitrary code
         if autodetected_format == "pickle":
             return None
