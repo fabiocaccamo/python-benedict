@@ -32,8 +32,9 @@ from benedict.utils import schema_util, type_util
 
 def autodetect_format(s: Any) -> str | None:
     s = str(s)
+    path = urlparse(s).path if is_url(s) else s
     if any([is_url(s), is_s3(s), is_filepath(s)]):
-        autodetected_format = get_format_by_path(s)
+        autodetected_format = get_format_by_path(path)
         # never auto-detect pickle, decoding it executes arbitrary code
         if autodetected_format == "pickle":
             return None
