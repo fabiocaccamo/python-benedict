@@ -320,3 +320,10 @@ class keypaths_test_case(unittest.TestCase):
             ],
         )
         self.assertEqual(_keypaths(data, indexes=False), ["items"])
+
+    def test_keypaths_sort_list_indexes_numerically(self) -> None:
+        data = {"items": [{"value": i} for i in range(12)]}
+        self.assertEqual(
+            [kp for kp in _keypaths(data, indexes=True) if kp.endswith(".value")],
+            [f"items[{i}].value" for i in range(12)],
+        )

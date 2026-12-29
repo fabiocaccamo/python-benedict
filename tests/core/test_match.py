@@ -131,3 +131,7 @@ class match_test_case(unittest.TestCase):
 
     def test_match_literal_bracket_keys(self) -> None:
         self.assertEqual(_match({"item[0]": "literal"}, "item[0]"), ["literal"])
+
+    def test_match_orders_list_indexes_numerically(self) -> None:
+        data = benedict({"items": [{"value": i} for i in range(12)]})
+        self.assertEqual(data.match("items[*].value"), list(range(12)))
