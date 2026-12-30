@@ -8,6 +8,10 @@ class io_dict_ini_test_case(io_dict_test_case):
     This class describes an IODict / ini test case.
     """
 
+    def test_to_ini_with_lists_in_defaults(self) -> None:
+        d = IODict({"hosts": ["a", "b"], "flags": [True, None]})
+        self.assertEqual(IODict.from_ini(d.to_ini()), d)
+
     def test_from_ini_with_custom_default_section(self) -> None:
         s = "[general]\ncount = 2\nname = demo\n[app]\ncount = 3\n"
         expected = {"count": 2, "name": "demo", "app": {"count": 3, "name": "demo"}}

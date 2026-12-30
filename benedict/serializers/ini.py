@@ -79,6 +79,8 @@ class INISerializer(AbstractSerializer[str, dict[str, Any]]):
         parser = self._get_parser(options=kwargs)
         for key, value in d.items():
             if not type_util.is_dict(value):
+                if type_util.is_list_or_tuple(value):
+                    value = self._json.encode(value)
                 parser.set(
                     parser.default_section, key, None if value is None else f"{value}"
                 )
