@@ -159,7 +159,9 @@ class XLSSerializer(AbstractSerializer[str, list[dict[str, Any]]]):
             sheet_names = [sheet.title for sheet in sheets]
             sheet_index = self._get_sheet_index_by_name(sheet_name, sheet_names)
         sheet = sheets[sheet_index]
-        sheet_columns_cells = list(sheet.iter_rows(min_row=1, max_row=1))[0]
+        sheet_columns_cells = next(iter(sheet.iter_rows(min_row=1, max_row=1)), None)
+        if sheet_columns_cells is None:
+            return []
 
         # get columns
         columns = kwargs.pop("columns", None)
