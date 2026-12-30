@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, TypeVar
 
+from benedict.dicts.base import BaseDict
 from benedict.utils import type_util
 
 _K = TypeVar("_K")
@@ -21,6 +22,10 @@ def _get_item_key_and_value(item: Any, key: Any) -> tuple[Any, Any]:
         if index is not None:
             return (index, item[index])
     elif type_util.is_dict(item):
+        # read the stored value: benedict's item access casts every item of a
+        # list, so each lookup through a list would walk the whole list
+        if isinstance(item, BaseDict):
+            return (key, BaseDict.__getitem__(item, key))
         return (key, item[key])
     raise KeyError(f"Invalid key: {key!r}")
 

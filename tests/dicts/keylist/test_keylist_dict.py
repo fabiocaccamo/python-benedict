@@ -60,3 +60,10 @@ class keylist_dict_test_case(unittest.TestCase):
     def test_setitem(self) -> None:
         # TODO
         pass
+
+    def test_getitem_through_list_does_not_cast_other_list_items(self) -> None:
+        from benedict import benedict
+
+        d = benedict({"a": [{"b": 1}, {"b": 2}]}, check_keys=False)
+        self.assertEqual(d["a[0].b"], 1)
+        self.assertIs(type(d.dict()["a"][1]), dict)
