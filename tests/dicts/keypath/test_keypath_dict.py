@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import unittest
 from typing import Any
 
@@ -885,3 +886,23 @@ class keypath_dict_test_case(unittest.TestCase):
         self.assertEqual(b["y.z.b"], 0)
         self.assertEqual(b["y.z.c"], 1)
         self.assertEqual(b["y.z.d"], 2)
+
+    def test_copy_preserves_custom_separator(self) -> None:
+        b = KeypathDict({"a": {"b": 1}}, keypath_separator="/")
+        c = copy.copy(b)
+        self.assertEqual(c.keypath_separator, "/")
+        self.assertEqual(c["a/b"], 1)
+
+    def test_copy_preserves_default_separator(self) -> None:
+        b = KeypathDict({"a": {"b": 1}})
+        c = copy.copy(b)
+        self.assertEqual(c.keypath_separator, ".")
+        self.assertEqual(c["a.b"], 1)
+
+    def test_deepcopy_preserves_custom_separator(self) -> None:
+        b = KeypathDict({"a": {"b": 1}}, keypath_separator="/")
+        c = copy.deepcopy(b)
+        self.assertEqual(c.keypath_separator, "/")
+        self.assertEqual(c["a/b"], 1)
+        b["a"]["b"] = 2
+        self.assertEqual(c["a/b"], 1)
