@@ -169,6 +169,14 @@ class benedict_test_case(unittest.TestCase):
         self.assertEqual(b.get("a.b.c"), 2)
         self.assertEqual(c.get("a.b.c"), 2)
 
+    def test_copy_preserves_literal_indexed_keys(self) -> None:
+        for copy in (benedict.copy, benedict.deepcopy):
+            with self.subTest(method=copy.__name__):
+                b = benedict({"rows": [1], "rows[0]": 2})
+                copied = copy(b)
+                self.assertEqual(b["rows"], [1])
+                self.assertEqual(copied, {"rows": [1], "rows[0]": 2})
+
     def test_copy_with_custom_keypath_separator(self) -> None:
         d = {
             "a": {
@@ -577,6 +585,15 @@ class benedict_test_case(unittest.TestCase):
                 self.assertEqual(result, {f"{key}_child": 1, "child": 2})
                 self.assertIsInstance(result, benedict)
                 self.assertEqual(source, {key: {"child": 1}, "child": 2})
+
+    def test_flatten_empty_containers_round_trip(self) -> None:
+        data = {"a": [{}, 1, [], 2, {}]}
+        flat = benedict(data).flatten(indexes=True)
+        self.assertEqual(
+            flat,
+            {"a[0]": {}, "a[1]": 1, "a[2]": [], "a[3]": 2, "a[4]": {}},
+        )
+        self.assertEqual(flat.unflatten(), data)
 
     def test_flatten_empty_parent_keys_round_trip(self) -> None:
         for separator in ("_", "/"):

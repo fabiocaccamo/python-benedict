@@ -71,6 +71,35 @@ class io_dict_cli_test_case(io_dict_test_case):
         expected = {"name": "'John Doe'", "age": "30"}
         self.assertEqual(IODict.from_cli(s), expected)
 
+    def test_from_cli_with_equals_sign_values(self) -> None:
+        s = (
+            "--count=5 --name=foo-bar --url=https://example.com?a=b "
+            "--tag=a --tag=b --empty= --verbose"
+        )
+        expected = {
+            "count": "5",
+            "name": "foo-bar",
+            "url": "https://example.com?a=b",
+            "tag": ["a", "b"],
+            "empty": "",
+            "verbose": True,
+        }
+        self.assertEqual(IODict.from_cli(s), expected)
+        self.assertEqual(IODict(s, format="cli"), expected)
+
+    def test_from_cli_with_negative_values(self) -> None:
+        # Dashes followed by a digit are a negative number value,
+        # not an option key.
+        s = "--n -5 --m 2 --ratio -0.5 --verbose"
+        expected = {
+            "n": "-5",
+            "m": "2",
+            "ratio": "-0.5",
+            "verbose": True,
+        }
+        self.assertEqual(IODict.from_cli(s), expected)
+        self.assertEqual(IODict(s, format="cli"), expected)
+
     def test_from_cli_with_invalid_arguments(self) -> None:
         s = """--help -h"""
         # static method

@@ -15,7 +15,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     This class describes a CLI serializer.
     """
 
-    regex_keys_with_values = r"(?<!\S)-+\w[\w-]*(?=\s[^\s-])"
+    regex_keys_with_values = r"(?<!\S)-+(?!\d)\w[\w-]*(?=\s[^\s-]|=|\s-\d)"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
@@ -26,7 +26,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     - Doesn't match: script.py, example, --verbose, -d, email@example.com
     """
 
-    regex_all_keys = r"(?<!\S)-+\w[\w-]*"
+    regex_all_keys = r"(?<!\S)-+(?!\d)\w[\w-]*"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
@@ -70,15 +70,28 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
         except ValueError:
             tokens = (s or "").split()
 
+        def key_of(token: str) -> str | None:
+            # A key is dashes followed by a non-digit, so a negative
+            # number such as "-5" is a value, not an option. The value
+            # may also be attached with "=", as in "--count=5".
+            key = token.split("=", 1)[0]
+            return key if fullmatch(r"-+(?!\d)\w[\w-]*", key) else None
+
         def is_key(token: str) -> bool:
-            return fullmatch(r"-+\w[\w-]*", token) is not None
+            return key_of(token) is not None
 
         keys_with_values = {
-            token
-            for index, token in enumerate(tokens[:-1])
-            if is_key(token) and not tokens[index + 1].startswith("-")
+            key
+            for index, token in enumerate(tokens)
+            if (key := key_of(token)) is not None
+            and (
+                "=" in token
+                or (index + 1 < len(tokens) and not is_key(tokens[index + 1]))
+            )
         }
-        all_keys = Counter(token for token in tokens if is_key(token))
+        all_keys = Counter(
+            key for token in tokens if (key := key_of(token)) is not None
+        )
         for key in all_keys:
             count = all_keys[key]
 

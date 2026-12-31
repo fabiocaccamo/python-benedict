@@ -16,8 +16,13 @@ class KeyattrDict(BaseDict[_K, _V]):
     _keyattr_dynamic: bool | None = None
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self._keyattr_enabled = kwargs.pop("keyattr_enabled", True)
-        self._keyattr_dynamic = kwargs.pop("keyattr_dynamic", False)
+        # bypass __setattr__, which would first look these names up as keys
+        object.__setattr__(
+            self, "_keyattr_enabled", kwargs.pop("keyattr_enabled", True)
+        )
+        object.__setattr__(
+            self, "_keyattr_dynamic", kwargs.pop("keyattr_dynamic", False)
+        )
         super().__init__(*args, **kwargs)
 
     @property

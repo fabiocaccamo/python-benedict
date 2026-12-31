@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+from xml.parsers.expat import ExpatError
+
 try:
     from bs4 import BeautifulSoup
+    from bs4.dammit import EntitySubstitution
+    from bs4.formatter import HTMLFormatter
 
     html_installed = True
 except ModuleNotFoundError:  # pragma: no cover
@@ -32,7 +36,15 @@ class HTMLSerializer(AbstractSerializer[str, dict[str, Any]]):
         soup = BeautifulSoup(html_content, "html.parser")
         xml_content = soup.prettify()
         xml_serializer = XMLSerializer()
-        data = xml_serializer.decode(xml_content)
+        try:
+            data = xml_serializer.decode(xml_content)
+        except ExpatError:
+            xml_formatter = HTMLFormatter(
+                entity_substitution=EntitySubstitution.substitute_xml,
+                cdata_containing_tags=[],
+            )
+            xml_content = soup.prettify(formatter=xml_formatter)
+            data = xml_serializer.decode(xml_content)
         return data
 
     def encode(self, d: dict[str, Any], **kwargs: Any) -> NoReturn:

@@ -227,7 +227,7 @@ For simplifying I/O operations, `benedict` supports a variety of input/output me
 
 #### Input via constructor
 
-It is possible to create a `benedict` instance directly from data-source (`filepath`, `url`, `s3` or `data` string) by passing the data source and the data format (optional, default "json") in the constructor.
+Pass a file path, URL, S3 URI or data string to the `benedict` constructor. An explicit `format` overrides extension detection. If you omit `format`, the constructor uses the detected format or falls back to JSON when no format is detected.
 
 ```python
 # filepath
@@ -246,7 +246,7 @@ d = benedict(
 d = benedict('{"a": 1, "b": 2, "c": 3, "x": 7, "y": 8, "z": 9}')
 ```
 
-When the `format` is not specified, it is auto-detected from the source extension, with one exception: `pickle` is **never** auto-detected, because decoding it executes arbitrary code. It must always be requested explicitly:
+`pickle` is **never** auto-detected, because decoding it executes arbitrary code. It must always be requested explicitly:
 
 ```python
 d = benedict("/root/data.pickle", format="pickle")

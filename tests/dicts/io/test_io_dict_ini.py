@@ -37,6 +37,15 @@ class io_dict_ini_test_case(io_dict_test_case):
         expected = {"flag": None, "app": {"flag": None, "name": "demo"}}
         self.assertEqual(IODict.from_ini(s, allow_no_value=True), expected)
 
+    def test_from_ini_with_json_values_in_defaults(self) -> None:
+        s = '[DEFAULT]\nconfig = {"a": 1}\ntags = [1, 2]\n[app]\nname = demo\n'
+        expected = {
+            "config": {"a": 1},
+            "tags": [1, 2],
+            "app": {"config": {"a": 1}, "tags": [1, 2], "name": "demo"},
+        }
+        self.assertEqual(IODict.from_ini(s), expected)
+
     def test_from_ini_rejects_valueless_options_by_default(self) -> None:
         s = "[app]\nflag\n"
         for options in ({}, {"allow_no_value": False}):
@@ -298,6 +307,12 @@ ForwardX11 = no
         )
         s = d.to_ini()
         self.assertEqual(d, IODict.from_ini(s))
+
+    def test_to_ini_with_list_values(self) -> None:
+        d = IODict({"app": {"hosts": ["a", "b"], "flags": [True, None], "empty": []}})
+        s = d.to_ini()
+        self.assertIn('hosts = ["a", "b"]', s)
+        self.assertEqual(IODict.from_ini(s), d)
 
     def test_to_ini_with_valueless_options(self) -> None:
         d = IODict({"flag": None, "app": {"flag": None, "empty": "", "count": 2}})
