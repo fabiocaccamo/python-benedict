@@ -215,16 +215,16 @@ def parse_dict(val: str | dict[str, Any]) -> dict[Any, Any] | None:
     return _parse_with(val, type_util.is_dict, _parse_dict)
 
 
-def _parse_float(val: str) -> float | None:
+def _parse_float(val: str | int) -> float | None:
     try:
         return float(val)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
 
 def parse_float(val: bool | float | int | str) -> float | None:
     if isinstance(val, (bool, int)):
-        return float(val)
+        return _parse_float(val)
     return _parse_with(val, type_util.is_float, _parse_float)
 
 
