@@ -57,6 +57,29 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
         parser = ArgumentParser(**options)
         return parser
 
+    @staticmethod
+    def _get_keys(tokens: list[str]) -> tuple[set[str], Counter[str]]:
+        def key_of(token: str) -> str | None:
+            # A key is dashes followed by a non-digit, so a negative
+            # number such as "-5" is a value, not an option. The value
+            # may also be attached with "=", as in "--count=5".
+            key = token.split("=", 1)[0]
+            return key if fullmatch(r"-+(?!\d)\w[\w-]*", key) else None
+
+        keys_with_values = {
+            key
+            for index, token in enumerate(tokens)
+            if (key := key_of(token)) is not None
+            and (
+                "=" in token
+                or (index + 1 < len(tokens) and key_of(tokens[index + 1]) is None)
+            )
+        }
+        all_keys = Counter(
+            key for token in tokens if (key := key_of(token)) is not None
+        )
+        return keys_with_values, all_keys
+
     def decode(self, s: str | None = None, **kwargs: Any) -> dict[str, Any]:
         parser = self._get_parser(options=kwargs)
 
@@ -70,28 +93,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
         except ValueError:
             tokens = (s or "").split()
 
-        def key_of(token: str) -> str | None:
-            # A key is dashes followed by a non-digit, so a negative
-            # number such as "-5" is a value, not an option. The value
-            # may also be attached with "=", as in "--count=5".
-            key = token.split("=", 1)[0]
-            return key if fullmatch(r"-+(?!\d)\w[\w-]*", key) else None
-
-        def is_key(token: str) -> bool:
-            return key_of(token) is not None
-
-        keys_with_values = {
-            key
-            for index, token in enumerate(tokens)
-            if (key := key_of(token)) is not None
-            and (
-                "=" in token
-                or (index + 1 < len(tokens) and not is_key(tokens[index + 1]))
-            )
-        }
-        all_keys = Counter(
-            key for token in tokens if (key := key_of(token)) is not None
-        )
+        keys_with_values, all_keys = self._get_keys(tokens)
         for key in all_keys:
             count = all_keys[key]
 
