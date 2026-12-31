@@ -309,6 +309,14 @@ class parse_dict_test_case(unittest.TestCase):
         self.assertEqual(b.get_float("b", float(2.5)), float(1.0))
         self.assertEqual(b.get_float("c"), float(4.25))
 
+    def test_get_float_with_out_of_range_integer(self) -> None:
+        b = ParseDict({"large": 10**400})
+        self.assertEqual(b.get_float("large", default=-1.0), -1.0)
+
+    def test_get_float_list_with_out_of_range_integer(self) -> None:
+        b = ParseDict({"values": [1, -(10**400), 2]})
+        self.assertEqual(b.get_float_list("values"), [1.0, None, 2.0])
+
     def test_get_float_with_choices(self) -> None:
         d = {
             "a": float(0.25),
