@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from argparse import ArgumentError, ArgumentParser
 from collections import Counter
-from re import Pattern, finditer
-from typing import Any, NoReturn, cast
+from re import Pattern, finditer, fullmatch
+from shlex import split as shlex_split
+from typing import Any, NoReturn
 
 from benedict.serializers.abstract import AbstractSerializer
 from benedict.utils import type_util
@@ -14,7 +15,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     This class describes a CLI serializer.
     """
 
-    regex_keys_with_values = r"(?<!\S)-+\w[\w-]*(?=\s[^\s-]|=)"
+    regex_keys_with_values = r"(?<!\S)-+(?!\d)\w[\w-]*(?=\s[^\s-]|=|\s-\d)"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
@@ -25,7 +26,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
     - Doesn't match: script.py, example, --verbose, -d, email@example.com
     """
 
-    regex_all_keys = r"(?<!\S)-+\w[\w-]*"
+    regex_all_keys = r"(?<!\S)-+(?!\d)\w[\w-]*"
     """
     Regex string.
     Used to search for keys (e.g. -STRING or --STRING)
@@ -56,11 +57,43 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
         parser = ArgumentParser(**options)
         return parser
 
+    @staticmethod
+    def _get_keys(tokens: list[str]) -> tuple[set[str], Counter[str]]:
+        def key_of(token: str) -> str | None:
+            # A key is dashes followed by a non-digit, so a negative
+            # number such as "-5" is a value, not an option. The value
+            # may also be attached with "=", as in "--count=5".
+            key = token.split("=", 1)[0]
+            return key if fullmatch(r"-+(?!\d)\w[\w-]*", key) else None
+
+        keys_with_values = {
+            key
+            for index, token in enumerate(tokens)
+            if (key := key_of(token)) is not None
+            and (
+                "=" in token
+                or (index + 1 < len(tokens) and key_of(tokens[index + 1]) is None)
+            )
+        }
+        all_keys = Counter(
+            key for token in tokens if (key := key_of(token)) is not None
+        )
+        return keys_with_values, all_keys
+
     def decode(self, s: str | None = None, **kwargs: Any) -> dict[str, Any]:
         parser = self._get_parser(options=kwargs)
 
-        keys_with_values = set(self.parse_keys(self.regex_keys_with_values, s))
-        all_keys = Counter(self.parse_keys(self.regex_all_keys, s))
+        # Tokenize with shlex so a quoted value containing spaces (or a
+        # "--key"-looking word) stays a single value instead of being
+        # split apart. posix=False keeps the quotes themselves, matching
+        # the existing handling of quoted values. Fall back to a plain
+        # split for unbalanced quotes.
+        try:
+            tokens = shlex_split(s or "", posix=False)
+        except ValueError:
+            tokens = (s or "").split()
+
+        keys_with_values, all_keys = self._get_keys(tokens)
         for key in all_keys:
             count = all_keys[key]
 
@@ -94,7 +127,7 @@ class CLISerializer(AbstractSerializer[str | None, dict[str, Any]]):
                 raise ValueError from error
 
         try:
-            args = parser.parse_args(cast("str", s).split())
+            args = parser.parse_args(tokens)
         except BaseException as error:
             raise ValueError from error
 
