@@ -159,6 +159,7 @@ def read_content(
         check_source("file", allowed_sources=sources)
         return read_content_from_file(s, format)
     # one-line data?!
+    check_source("data", allowed_sources=sources)
     return s
 
 

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, Mock, patch
 import fsutil
 from decouple import config
 
+from benedict import benedict
 from benedict.dicts.io import io_util
 from benedict.dicts.io.io_util import parse_s3_url
 from benedict.exceptions import ExtrasRequireModuleNotFoundError
@@ -86,6 +87,37 @@ class io_util_test_case(unittest.TestCase):
     def test_read_content(self) -> None:
         # TODO
         pass
+
+    def test_read_content_single_line_data_disallowed_source(self) -> None:
+        for payload, fmt in [
+            ('{"a": 1}', "json"),
+            ("a=1&b=2", "query_string"),
+            ("", "json"),
+        ]:
+            for sources in (["file"], ["url"], ["s3"], "file", "url", "s3"):
+                with self.subTest(payload=payload, format=fmt, sources=sources):
+                    with self.assertRaisesRegex(ValueError, "source not allowed"):
+                        io_util.read_content(
+                            payload, format=fmt, options={"sources": sources}
+                        )
+
+    def test_read_content_single_line_data_allowed_source(self) -> None:
+        payload = '{"a": 1}'
+        for sources in (None, "*", "all", "auto", "data", ["*"], ["all"], ["data"]):
+            with self.subTest(sources=sources):
+                self.assertEqual(
+                    io_util.read_content(
+                        payload, format="json", options={"sources": sources}
+                    ),
+                    payload,
+                )
+
+    def test_from_json_single_line_data_disallowed_source(self) -> None:
+        for sources in (["file"], ["url"], ["s3"], "file"):
+            with self.subTest(sources=sources):
+                with self.assertRaisesRegex(ValueError, "source not allowed"):
+                    benedict.from_json('{"a": 1}', sources=sources)
+        self.assertEqual(benedict.from_json('{"a": 1}', sources=["data"]), {"a": 1})
 
     def test_read_file(self) -> None:
         # TODO
